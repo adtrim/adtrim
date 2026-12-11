@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AdTrim.Services;
 
@@ -24,9 +25,9 @@ public sealed record ExportTimings(
     private const string FileName = "export-timings.json";
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public double StitchRate => StitchSecondsPerOutputSecond ?? DefaultStitchSecondsPerOutputSecond;
-    public double CommentRate => CommentSourceBytesPerSecond ?? DefaultCommentSourceBytesPerSecond;
-    public double Record => RecordSeconds ?? DefaultRecordSeconds;
+    [JsonIgnore] public double StitchRate => StitchSecondsPerOutputSecond ?? DefaultStitchSecondsPerOutputSecond;
+    [JsonIgnore] public double CommentRate => CommentSourceBytesPerSecond ?? DefaultCommentSourceBytesPerSecond;
+    [JsonIgnore] public double Record => RecordSeconds ?? DefaultRecordSeconds;
 
     /// <summary>These rates with one export's measurements folded in. A missing or unusable measurement leaves its rate alone.</summary>
     public ExportTimings Learn(double? stitchSecondsPerOutputSecond, double? commentSourceBytesPerSecond, double? recordSeconds) => new(

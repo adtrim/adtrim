@@ -51,6 +51,10 @@ public sealed class ExportTimingsTests : IDisposable
         // Only rates are stored: nothing names a recording.
         var text = File.ReadAllText(Path.Combine(_directory, "export-timings.json"));
         Assert.DoesNotContain("\\", text);
+        // Each rate is stored once, so a default is never written as if it had been measured.
+        using (var stored = System.Text.Json.JsonDocument.Parse(text))
+            Assert.Equal(new[] { "StitchSecondsPerOutputSecond", "CommentSourceBytesPerSecond", "RecordSeconds" },
+                stored.RootElement.EnumerateObject().Select(p => p.Name));
 
         File.WriteAllText(Path.Combine(_directory, "export-timings.json"), "{ not json");
         Assert.Equal(new ExportTimings(), await ExportTimings.LoadAsync(_directory));
