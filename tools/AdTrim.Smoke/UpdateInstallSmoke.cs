@@ -151,7 +151,7 @@ internal static partial class Program
                     .AddValueChanged(status, (_, _) => { if (statuses.LastOrDefault() != status.Text) statuses.Add(status.Text); });
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await WaitUntilAsync(() => button.IsEnabled, "Update download did not finish");
-                Require(button.Content.ToString() == "Restart and update", "A signed, verified download offers restart in the app");
+                Require(button.Content.ToString() == "Restart AdTrim and update", "A signed, verified download offers restart in the app");
                 Require(statuses.Any(s => s.StartsWith("Verifying the update's signature")) && statuses.Any(s => s.StartsWith("Checking the downloaded installer"))
                     && statuses.Any(s => s.StartsWith("Checking the installer's version")) && statuses[^1].StartsWith("Update downloaded and verified")
                     && !statuses.Any(s => s.Contains("99%")), "Download progress names each verification step instead of sitting at 99%: " + string.Join(" | ", statuses));

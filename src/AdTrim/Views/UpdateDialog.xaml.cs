@@ -94,10 +94,10 @@ public partial class UpdateDialog : Window
         {
             _download = await _packages.DownloadAsync(_notice!.Version, AppVersion.Numeric,
                 new Progress<UpdateDownloadProgress>(ShowDownloadProgress), _downloadCancellation.Token);
-            UpdateButton.Content = "Restart and update";
+            UpdateButton.Content = "Restart AdTrim and update";
             DownloadProgress.IsIndeterminate = false;
             DownloadProgress.Value = 1;
-            DownloadStatus.Text = "Update downloaded and verified. Ready to restart.";
+            DownloadStatus.Text = "Update downloaded and verified. Ready to restart AdTrim.";
         }
         catch (OperationCanceledException) when (_downloadCancellation is { IsCancellationRequested: true })
         { DownloadStatus.Text = "Download cancelled. AdTrim has not been changed."; }
@@ -127,7 +127,7 @@ public partial class UpdateDialog : Window
             UpdateDownloadStep.Downloading => $"Downloading the installer: {(p.Fraction ?? 0) * 100:0}%",
             UpdateDownloadStep.CheckingDownload => "Checking the downloaded installer against its signature...",
             UpdateDownloadStep.CheckingVersion => "Checking the installer's version...",
-            _ => "Update downloaded and verified. Ready to restart.",
+            _ => "Update downloaded and verified. Ready to restart AdTrim.",
         };
     }
     private void OnDrag(object sender, MouseButtonEventArgs e) { if (e.LeftButton == MouseButtonState.Pressed) DragMove(); }

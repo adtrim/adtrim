@@ -2,7 +2,7 @@
 
 AdTrim checks for updates once per application session after startup settles.
 Recording windows share the check. Help provides a manual check. Starting with
-v2.1.11, an available update offers Download update, followed by Restart and update.
+v2.1.11, an available update offers Download update, followed by Restart AdTrim and update.
 Nothing is downloaded or installed without those actions. Downloads leave all
 recording windows usable; restarting updates them together. The app verifies the
 installer, saves every open project's edits and window preferences, exits, runs
@@ -87,7 +87,7 @@ its real name only after those checks. The update window names each step as it
 runs: getting the update information, verifying the signature, downloading,
 checking the download and checking its version.
 
-Restart and update saves every open recording, closes AdTrim and hands over to an
+Restart AdTrim and update saves every open recording, closes AdTrim and hands over to an
 update helper: a copy of the running app in the update's own folder, so Setup never
 has to replace a file the helper is using. Its "Updating AdTrim" window shows each
 step: waiting for AdTrim to close, backing up the current version, checking the
