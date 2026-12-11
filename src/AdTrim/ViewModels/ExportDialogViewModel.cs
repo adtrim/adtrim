@@ -317,15 +317,19 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
     private TimeSpan? _recordingStart;
     private double _recordingFraction;
     private string _recordingHeading = "";
-    // The ring divides 0-100% between the export and the step after it. A source comment's share
-    // follows the measured export time against the comment's estimated disk time.
-    // A conservative hard-disk rate for the comment's reads and writes; its own progress takes over once it runs.
-    private const double SourceCommentBytesPerSecond = 100_000_000;
-    private const double DefaultExportShareWithComment = 0.75;
-    private double _exportShare = 1;
-    private double? _commentSeconds;
-    private TimeSpan _exportTimeStart;
+    // The ring divides 0-100% by time: encoding, then stitching and checking, then the step after the export.
+    // Encoding is projected from its own progress as it runs; the later steps use rates learned on this computer.
+    private const double DefaultEncodeSecondsPerOutputSecond = 0.1;
+    private ExportTimings _timings = new();
+    private double _outputSeconds, _stitchSeconds, _afterSeconds;
+    private double? _encodeSeconds;
+    private bool _afterRewritesSource;
+    private long _sourceBytes;
+    private TimeSpan? _encodeStart, _stitchStart, _exportEnd, _afterStart, _completedAt;
     private double? _recordingBase;
+    /// <summary>The run clock for step times. Tests replace it to replay an export's pace.</summary>
+    internal Func<TimeSpan>? Clock { get; set; }
+    private TimeSpan Now => Clock?.Invoke() ?? _runTimer.Elapsed;
 
     // Ticks the Elapsed / Remaining display while a long ffmpeg encode is in
     // flight. ExportService only reports progress on phase boundaries (≈ once
@@ -361,7 +365,9 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
     /// <summary>Switch to the progress view and seed the parts list with every step that will run, in order.</summary>
     /// <param name="commentRewrites">False when the source's comment is already current: the comment step
     /// then only checks it and saves the record, so its row and share are those of recording the export.</param>
-    public void BeginExport(ExportPlan plan, AfterExportStep afterExport = AfterExportStep.None, bool commentRewrites = true)
+    /// <param name="timings">Rates learned from earlier exports on this computer; defaults when none were measured.</param>
+    public void BeginExport(ExportPlan plan, AfterExportStep afterExport = AfterExportStep.None, bool commentRewrites = true,
+        ExportTimings? timings = null)
     {
         CleanupWarning = "";
         FallbackNotice = "";
@@ -382,11 +388,15 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
         if (afterExport != AfterExportStep.None)
             Parts.Add(new ExportPartItem { Index = ExportPartItem.AfterExportIndex,
                 Label = ExportPartItem.AfterExportLabel(afterExport == AfterExportStep.SourceComment && !commentRewrites ? AfterExportStep.RecordExport : afterExport) });
-        bool rewritesSource = afterExport == AfterExportStep.SourceComment && commentRewrites;
-        _commentSeconds = rewritesSource && plan.Fingerprint is { SizeBytes: > 0 } source
-            ? SourceCommentSeconds(source.SizeBytes) : null;
-        _exportShare = afterExport == AfterExportStep.None ? 1 : rewritesSource ? DefaultExportShareWithComment : 0.99;
-        _exportTimeStart = TimeSpan.Zero;
+        _timings = timings ?? new();
+        _afterRewritesSource = afterExport == AfterExportStep.SourceComment && commentRewrites;
+        _sourceBytes = plan.Fingerprint?.SizeBytes ?? 0;
+        _outputSeconds = plan.ExpectedOutputDurationUs / 1_000_000.0;
+        _encodeSeconds = null;
+        _stitchSeconds = _outputSeconds * _timings.StitchRate;
+        _afterSeconds = afterExport == AfterExportStep.None ? 0
+            : _afterRewritesSource && _sourceBytes > 0 ? _sourceBytes / _timings.CommentRate : _timings.Record;
+        _encodeStart = _stitchStart = _exportEnd = _afterStart = _completedAt = null;
         _recordingBase = null;
 
         ProgressPercent = 0;
@@ -473,7 +483,8 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
             case ExportPhase.Restarting:
                 foreach (var part in Parts) { part.Status = ExportPartStatus.Queued; part.Percent = 0; }
                 // The new attempt starts over, so its time estimate excludes the failed one.
-                _exportTimeStart = _runTimer.Elapsed;
+                _encodeStart = _stitchStart = null;
+                _encodeSeconds = null;
                 ProgressPercent = Math.Clamp(p.OverallPercent, 0, 1);
                 ProgressLine = p.Message;
                 break;
@@ -492,7 +503,7 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
                 ProgressLine = seg is null
                     ? $"Encoding part {p.CurrentSegment}/{p.TotalSegments}"
                     : $"Encoding part {p.CurrentSegment}/{p.TotalSegments} · {seg.TimeRange}";
-                ShowExportProgress(p.OverallPercent);
+                ShowEncoding(p.OverallPercent);
                 break;
             case ExportPhase.Concatenating:
             case ExportPhase.Finalizing:
@@ -502,20 +513,22 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
                     stitch.StatusDetail = p.Phase == ExportPhase.Finalizing ? "finalizing" : p.SegmentPercent == 0 ? "preparing" : null;
                 }
                 ProgressLine = p.Phase == ExportPhase.Finalizing ? "Finalizing video…" : p.Message;
-                ShowExportProgress(p.OverallPercent);
+                ShowStitching(p.Phase == ExportPhase.Concatenating ? p.SegmentPercent : 1);
                 break;
             case ExportPhase.Validating:
                 if (StartStep(ExportPartItem.CheckIndex) is { } check) check.StatusDetail = "checking";
                 ProgressLine = "Validating output…";
-                ShowExportProgress(p.OverallPercent);
+                ShowStitching(1);
                 break;
             case ExportPhase.Done:
                 foreach (var part in Parts)
                     if (part.Index != ExportPartItem.AfterExportIndex) part.Status = ExportPartStatus.Done;
                 ProgressLine = "Export complete";
-                ShowExportProgress(p.OverallPercent);
+                ShowStitching(1);
+                _exportEnd ??= Now;
                 break;
             case ExportPhase.RecordingExport:
+                _afterStart ??= Now;
                 _recordingFraction = Math.Clamp(p.SegmentPercent, 0, 1);
                 if (StartStep(ExportPartItem.AfterExportIndex) is { } after) after.Percent = _recordingFraction;
                 else foreach (var part in Parts) part.Status = ExportPartStatus.Done;
@@ -553,26 +566,51 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
         return step;
     }
 
-    /// <summary>Shows the export's own progress within its share of the ring.</summary>
-    private void ShowExportProgress(double exported)
+    /// <summary>Encoding's place in the ring: its time so far against its projected time plus the later steps' estimates.</summary>
+    private void ShowEncoding(double overall)
     {
-        exported = Math.Clamp(exported, 0, 1);
-        if (_commentSeconds is { } comment) _exportShare = ExportShare(_runTimer.Elapsed - _exportTimeStart, exported, comment, _exportShare);
-        ShowOverall(exported * _exportShare);
+        double encoded = Math.Clamp(overall / ExportService.EncodingShare, 0, 1);
+        var now = Now;
+        _encodeStart ??= now;
+        double spent = (now - _encodeStart.Value).TotalSeconds;
+        if (encoded >= 0.01 && spent >= 1) _encodeSeconds = spent / encoded;
+        double encode = _encodeSeconds ?? EncodeEstimate;
+        ShowOverall(TimeShare(encoded * encode, encode));
     }
 
-    /// <summary>The export's share of the ring next to a source comment: its projected time against the comment's.
-    /// Keeps <paramref name="current"/> until the export has run long enough to project.</summary>
-    internal static double ExportShare(TimeSpan spent, double exported, double commentSeconds, double current)
+    /// <summary>Stitching and checking, after the measured encode. Their estimate is replaced by their own pace once it shows.</summary>
+    private void ShowStitching(double stitched)
     {
-        if (exported < 0.01 || spent < TimeSpan.FromSeconds(1)) return current;
-        double exportSeconds = spent.TotalSeconds / exported;
-        return exportSeconds / (exportSeconds + commentSeconds);
+        stitched = Math.Clamp(stitched, 0, 1);
+        var now = Now;
+        if (_stitchStart is null)
+        {
+            _stitchStart = now;
+            _encodeSeconds = _encodeStart is { } start && (now - start).TotalSeconds >= 1 ? (now - start).TotalSeconds : _encodeSeconds ?? EncodeEstimate;
+        }
+        double spent = (now - _stitchStart.Value).TotalSeconds;
+        if (stitched >= 0.05 && spent >= 1) _stitchSeconds = spent / stitched;
+        double encode = _encodeSeconds ?? EncodeEstimate;
+        ShowOverall(TimeShare(encode + stitched * _stitchSeconds, encode));
     }
 
-    /// <summary>Estimated seconds for the source comment's copy and checks of a source of this size.</summary>
-    internal static double SourceCommentSeconds(long sourceBytes)
-        => (double)SourceCommentService.SourcePasses * sourceBytes / SourceCommentBytesPerSecond;
+    private double EncodeEstimate => _outputSeconds * DefaultEncodeSecondsPerOutputSecond;
+
+    private double TimeShare(double done, double encode)
+    {
+        double total = encode + _stitchSeconds + _afterSeconds;
+        return total > 0 ? done / total : 0;
+    }
+
+    /// <summary>This run's rates for <see cref="ExportTimings.LearnAsync"/>. The step after the export counts only when
+    /// it finished as planned; stitching only for an output long enough to time.</summary>
+    internal (double? Stitch, double? Comment, double? Record) MeasuredRates(bool afterStepSucceeded)
+    {
+        double? stitch = _stitchStart is { } s && _exportEnd is { } e && _outputSeconds >= 30 ? (e - s).TotalSeconds / _outputSeconds : null;
+        double? after = afterStepSucceeded && _afterStart is { } a && _completedAt is { } c ? (c - a).TotalSeconds : null;
+        double? comment = _afterRewritesSource && after >= 1 && _sourceBytes > 0 ? _sourceBytes / after : null;
+        return (stitch, comment, _afterRewritesSource ? null : after);
+    }
 
     /// <summary>The ring never moves back during a run and reads 100% only once every row is done.</summary>
     private void ShowOverall(double value)
@@ -637,6 +675,7 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
     {
         SourceCommentNote = sourceCommentNote;
         Notify(nameof(SourceCommentNote));
+        _completedAt ??= Now;
         _runTimer.Stop();
         StopTickTimer();
         foreach (var part in Parts) part.Status = ExportPartStatus.Done;

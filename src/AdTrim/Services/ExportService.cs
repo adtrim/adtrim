@@ -25,6 +25,9 @@ public sealed class ExportException : Exception
 /// </summary>
 public sealed class ExportService
 {
+    /// <summary>The part of <see cref="ExportProgress.OverallPercent"/> that encoding reports; stitching and checking follow it.</summary>
+    public const double EncodingShare = 0.95;
+
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly FfmpegRunner _runner;
@@ -163,7 +166,7 @@ public sealed class ExportService
                 progress?.Report(new ExportProgress(
                     ExportPhase.EncodingSegment, segIndex1Based, total,
                     SegmentPercent: 0,
-                    OverallPercent: doneBeforeUs / (double)totalDurationUs * 0.95,
+                    OverallPercent: doneBeforeUs / (double)totalDurationUs * EncodingShare,
                     Message: message));
 
                 // ffmpeg -progress pipe:1 emits records of ~10 key=value lines
@@ -178,7 +181,7 @@ public sealed class ExportService
                     if (us is null) return;
                     var doneInSegmentUs = Math.Min(us.Value, segDurationUs);
                     var segPct = doneInSegmentUs / (double)segDurationUs;
-                    var overall = (doneBeforeUs + doneInSegmentUs) / (double)totalDurationUs * 0.95;
+                    var overall = (doneBeforeUs + doneInSegmentUs) / (double)totalDurationUs * EncodingShare;
                     progress?.Report(new ExportProgress(
                         ExportPhase.EncodingSegment, segIndex1Based, total,
                         SegmentPercent: segPct,

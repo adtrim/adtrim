@@ -213,6 +213,8 @@ public partial class ExportView : System.Windows.Controls.UserControl, IDisposab
             }
             _vm.MarkComplete(SourceCommentNote);
             Outcome = ExportDialogOutcome.Completed;
+            var (stitch, comment, record) = _vm.MeasuredRates(afterStepSucceeded: !SourceCommentFailed);
+            _ = ExportTimings.LearnAsync(stitch, comment, record);
         }
         catch (OperationCanceledException)
         {
@@ -246,14 +248,17 @@ public partial class ExportView : System.Windows.Controls.UserControl, IDisposab
         catch (OperationCanceledException) { }
     }
 
+    private ExportTimings? _timings;
+
     private async Task BeginAndRunExportAsync(IProgress<ExportProgress> progress, CancellationToken ct)
     {
         try { SourceComment = ChooseSourceCommentAsync is null ? default : await ChooseSourceCommentAsync(AcceptedPlan!); }
         catch (Exception ex) { SourceComment = new(false, "Source comment was not added: " + ex.Message); }
         _afterExport = AfterSuccessfulExportAsync is null ? AfterExportStep.None
             : SourceComment.Add ? AfterExportStep.SourceComment : AfterExportStep.RecordExport;
+        _timings = await ExportTimings.LoadAsync();
         ct.ThrowIfCancellationRequested();
-        _vm!.BeginExport(AcceptedPlan!, _afterExport, SourceComment.Rewrites);
+        _vm!.BeginExport(AcceptedPlan!, _afterExport, SourceComment.Rewrites, _timings);
         await RunExportWithRecoveryAsync(progress, ct);
     }
 
@@ -290,7 +295,7 @@ public partial class ExportView : System.Windows.Controls.UserControl, IDisposab
                 if (choice.ShowDialog() != true || choice.SelectedOption is null)
                     throw new OperationCanceledException("Export restart cancelled.");
                 vm.SelectedAcceleration = vm.AccelerationOptions.FirstOrDefault(o => o.Id == choice.SelectedOption.Id) ?? choice.SelectedOption;
-                vm.BeginExport(AcceptedPlan!, _afterExport);
+                vm.BeginExport(AcceptedPlan!, _afterExport, SourceComment.Rewrites, _timings);
             }
         }
         }

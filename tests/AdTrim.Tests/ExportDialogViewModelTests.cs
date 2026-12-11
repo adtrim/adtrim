@@ -264,25 +264,93 @@ public sealed class ExportDialogViewModelTests : IDisposable
         Assert.All(vm.Parts, p => Assert.True(p.IsDone));
     }
 
-    // A long source comment gets a real share of the ring instead of all of it happening at 99%.
-    [Fact]
-    public void ALongSourceCommentHasItsOwnShareOfTheRing()
+    // An 1100-second export on a computer that has learned its rates: 200 s encoding, 30 s stitching and checking,
+    // then the step after the export. Replays that pace and returns the ring at each point.
+    private static (AdTrim.ViewModels.ExportDialogViewModel Vm, Dictionary<string, double> Ring) Replay(
+        AdTrim.ViewModels.ExportDialogViewModel vm, AfterExportStep after, bool rewrites, ExportTimings timings, double afterSeconds)
     {
-        var vm = Setup();
-        vm.BeginExport(vm.BuildPlan()!, AfterExportStep.SourceComment);
-        vm.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
-        double exported = vm.ProgressPercent;
-        Assert.InRange(exported, 0.05, 0.9);
-        vm.UpdateProgress(new(ExportPhase.RecordingExport, 0, 0, 0.5, 0.99, "Adding the export comment to the source file"));
-        Assert.Equal(exported + (1 - exported) * 0.5, vm.ProgressPercent, 6);
+        var plan = vm.BuildPlan()!;
+        plan = plan with
+        {
+            KeptSegments = [new(1, 0, 600_000_000, "Part 1"), new(2, 700_000_000, 1_200_000_000, "Part 2")],
+            Fingerprint = new(2_000_000_000, 0, 1_300_000_000),
+        };
+        double now = 0;
+        vm.Clock = () => TimeSpan.FromSeconds(now);
+        vm.BeginExport(plan, after, rewrites, timings);
+        var ring = new Dictionary<string, double>();
+        double share = ExportService.EncodingShare;
+        vm.UpdateProgress(new(ExportPhase.EncodingSegment, 1, 2, 0, 0, "Encoding"));
+        now = 100; vm.UpdateProgress(new(ExportPhase.EncodingSegment, 1, 2, 0.917, 0.5 * share, "Encoding"));
+        ring["half encoded"] = vm.ProgressPercent;
+        now = 200; vm.UpdateProgress(new(ExportPhase.Concatenating, 2, 2, 0, share, "Preparing parts"));
+        ring["encoded"] = vm.ProgressPercent;
+        now = 215; vm.UpdateProgress(new(ExportPhase.Concatenating, 2, 2, 0.5, share + 0.015, "Stitching parts"));
+        ring["half stitched"] = vm.ProgressPercent;
+        now = 229; vm.UpdateProgress(new(ExportPhase.Validating, 2, 2, 0, 0.99, "Validating output"));
+        now = 230; vm.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
+        ring["exported"] = vm.ProgressPercent;
+        if (after != AfterExportStep.None)
+        {
+            vm.UpdateProgress(new(ExportPhase.RecordingExport, 0, 0, 0, 0.99, "Recording the successful export..."));
+            now = 230 + afterSeconds / 2;
+            vm.UpdateProgress(new(ExportPhase.RecordingExport, 0, 0, 0.5, 0.99, "Recording the successful export..."));
+            ring["half after"] = vm.ProgressPercent;
+            now = 230 + afterSeconds;
+        }
+        vm.MarkComplete();
+        return (vm, ring);
+    }
 
-        // A 5 GB source on a disk at the assumed rate: an export projected at two minutes leaves the comment most of the ring.
-        double comment = AdTrim.ViewModels.ExportDialogViewModel.SourceCommentSeconds(5_000_000_000);
-        Assert.Equal(250, comment, 6);
-        Assert.Equal(120 / 370.0, AdTrim.ViewModels.ExportDialogViewModel.ExportShare(TimeSpan.FromSeconds(60), 0.5, comment, 0.75), 6);
-        // Too early to project: the current share stands.
-        Assert.Equal(0.75, AdTrim.ViewModels.ExportDialogViewModel.ExportShare(TimeSpan.FromMilliseconds(500), 0.5, comment, 0.75));
-        Assert.Equal(0.75, AdTrim.ViewModels.ExportDialogViewModel.ExportShare(TimeSpan.FromSeconds(60), 0.001, comment, 0.75));
+    // Once a computer has learned its rates, the ring reads the share of the export's time that has passed,
+    // which is what it is for. With the old fixed weights, stitching got 3% of the ring for 12% of the time.
+    [Fact]
+    public void WithLearnedRatesTheRingFollowsTheExportsTime()
+    {
+        var learned = new ExportTimings(StitchSecondsPerOutputSecond: 30 / 1100.0, RecordSeconds: 10);
+        var (vm, ring) = Replay(Setup(), AfterExportStep.RecordExport, rewrites: true, learned, afterSeconds: 10);
+        Assert.Equal(100 / 240.0, ring["half encoded"], 2);
+        Assert.Equal(200 / 240.0, ring["encoded"], 2);
+        Assert.Equal(215 / 240.0, ring["half stitched"], 2);
+        Assert.Equal(230 / 240.0, ring["exported"], 2);
+        Assert.Equal(235 / 240.0, ring["half after"], 2);
+
+        // The same run measures the rates it was given, so they hold steady from export to export.
+        var (stitch, comment, record) = vm.MeasuredRates(afterStepSucceeded: true);
+        Assert.Equal(30 / 1100.0, stitch!.Value, 6);
+        Assert.Null(comment);
+        Assert.Equal(10, record!.Value, 6);
+    }
+
+    // A source comment rewrite is timed by the source's size against the learned copy rate, so a fast disk no
+    // longer holds half the ring for it. Seen with a rewrite that took 28% of the time and was given 51%.
+    [Fact]
+    public void ASourceCommentRewriteGetsTheShareItsLearnedRateGives()
+    {
+        var learned = new ExportTimings(30 / 1100.0, CommentSourceBytesPerSecond: 2_000_000_000 / 90.0);
+        var (vm, ring) = Replay(Setup(), AfterExportStep.SourceComment, rewrites: true, learned, afterSeconds: 90);
+        Assert.Equal(230 / 320.0, ring["exported"], 2);
+        Assert.Equal(275 / 320.0, ring["half after"], 2);
+        var (_, comment, record) = vm.MeasuredRates(afterStepSucceeded: true);
+        Assert.Equal(2_000_000_000 / 90.0, comment!.Value, 3);
+        Assert.Null(record);
+
+        // A comment step that failed or was cancelled says nothing about the disk's speed.
+        var (_, failedComment, failedRecord) = vm.MeasuredRates(afterStepSucceeded: false);
+        Assert.Null(failedComment);
+        Assert.Null(failedRecord);
+    }
+
+    // Before anything is learned the defaults hold. Encoding still projects from its own pace, so a run that
+    // encodes slowly gives the ring to encoding rather than to the steps after it.
+    [Fact]
+    public void WithoutLearnedRatesTheDefaultsAndTheEncodePaceDecide()
+    {
+        var (_, ring) = Replay(Setup(), AfterExportStep.SourceComment, rewrites: true, new ExportTimings(), afterSeconds: 100);
+        // 2 GB at the default 20 MB/s of source is 100 s; 1100 s of output at the default stitch rate is 11 s.
+        Assert.Equal(200 / 311.0, ring["encoded"], 2);
+        // Stitching took 30 s, not the default 11: its own pace replaces the estimate once it shows.
+        Assert.Equal(230 / 330.0, ring["exported"], 2);
     }
 
     // Each finished row keeps the ring's value from when it finished, so a finished export shows how the
@@ -295,14 +363,16 @@ public sealed class ExportDialogViewModelTests : IDisposable
         vm.UpdateProgress(new(ExportPhase.EncodingSegment, 1, 2, 0.5, 0.2, "Encoding"));
         vm.UpdateProgress(new(ExportPhase.EncodingSegment, 2, 2, 0, 0.4, "Encoding"));
         var first = vm.Parts.First();
-        Assert.Equal("40% done", first.StatusText);
+        string stamp = vm.ProgressPercentText + " done";
+        Assert.Equal(stamp, first.StatusText);
         // Later progress does not move a finished row's stamp.
         vm.UpdateProgress(new(ExportPhase.EncodingSegment, 2, 2, 0.5, 0.7, "Encoding"));
-        Assert.Equal("40% done", first.StatusText);
+        Assert.NotEqual(stamp, vm.ProgressPercentText + " done");
+        Assert.Equal(stamp, first.StatusText);
         Assert.Equal("50%", vm.Parts[1].StatusText);
 
         vm.MarkComplete();
-        Assert.Equal("40% done", first.StatusText);
+        Assert.Equal(stamp, first.StatusText);
         Assert.Equal("100% done", vm.Parts.Last().StatusText);
 
         // A restart starts every row over, so stamps from the failed attempt go.
@@ -319,17 +389,13 @@ public sealed class ExportDialogViewModelTests : IDisposable
     [Fact]
     public void ACurrentSourceCommentLeavesTheRingToTheExport()
     {
-        var vm = Setup();
-        vm.BeginExport(vm.BuildPlan()!, AfterExportStep.SourceComment, commentRewrites: false);
-        vm.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
-        Assert.Equal(0.99, vm.ProgressPercent, 6);
+        var (vm, ring) = Replay(Setup(), AfterExportStep.SourceComment, rewrites: false, new ExportTimings(), afterSeconds: 2);
+        Assert.True(ring["exported"] > 0.95, $"{ring["exported"]}");
         // Nothing is written to the source, so the row names what does happen.
         Assert.Equal(ExportPartItem.RecordExportLabel, vm.Parts.Last().Label);
 
-        var rewriting = Setup();
-        rewriting.BeginExport(rewriting.BuildPlan()!, AfterExportStep.SourceComment);
-        rewriting.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
-        Assert.True(rewriting.ProgressPercent < 0.9);
+        var (_, rewriting) = Replay(Setup(), AfterExportStep.SourceComment, rewrites: true, new ExportTimings(), afterSeconds: 100);
+        Assert.True(rewriting["exported"] < 0.9, $"{rewriting["exported"]}");
     }
 
     // "~00:00 remaining" while the source is still being verified claims the step already finished.
