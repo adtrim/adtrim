@@ -8,6 +8,6 @@ namespace AdTrim;
 /// </summary>
 public static class AppVersion
 {
-    public const string Numeric = "2.3.7";
+    public const string Numeric = "2.3.8";
     public const string Display = "v" + Numeric;
 }
