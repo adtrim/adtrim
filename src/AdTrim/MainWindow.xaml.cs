@@ -1801,9 +1801,11 @@ public partial class MainWindow : Window, IPlaybackScreen
         var dlg = new ExportView();
         _activeExportDialog = dlg;
         var exportPreferences = await UserPreferences.LoadAsync();
+        // A comment that already names this version and date is only checked, so setup lists the record step instead.
+        bool commentChanges = vm.SourcePath is { } source && ExportHandoff.CanCommentSource(source) && exportPreferences.AddSourceExportComment
+            && await Task.Run(() => ExportHandoff.SourceCommentRewrites(source, DateOnly.FromDateTime(DateTime.Now)));
         dlg.Bind(vm, _media, _prefs.Current.ExportAcceleration, exportPreferences.ExportFormat, exportPreferences.DeleteSidecarAfterExport,
-            vm.SourcePath is { } source && ExportHandoff.CanCommentSource(source) && exportPreferences.AddSourceExportComment
-                ? AfterExportStep.SourceComment : AfterExportStep.RecordExport,
+            commentChanges ? AfterExportStep.SourceComment : AfterExportStep.RecordExport,
             exportPreferences.ExportFolder, exportPreferences.ExportFilenameTemplate);
         dlg.Closed += async (_, _) =>
         {

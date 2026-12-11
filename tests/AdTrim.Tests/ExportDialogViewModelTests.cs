@@ -323,7 +323,8 @@ public sealed class ExportDialogViewModelTests : IDisposable
         vm.BeginExport(vm.BuildPlan()!, AfterExportStep.SourceComment, commentRewrites: false);
         vm.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
         Assert.Equal(0.99, vm.ProgressPercent, 6);
-        Assert.Equal(ExportPartItem.SourceCommentLabel, vm.Parts.Last().Label);
+        // Nothing is written to the source, so the row names what does happen.
+        Assert.Equal(ExportPartItem.RecordExportLabel, vm.Parts.Last().Label);
 
         var rewriting = Setup();
         rewriting.BeginExport(rewriting.BuildPlan()!, AfterExportStep.SourceComment);

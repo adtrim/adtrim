@@ -360,7 +360,7 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
 
     /// <summary>Switch to the progress view and seed the parts list with every step that will run, in order.</summary>
     /// <param name="commentRewrites">False when the source's comment is already current: the comment step
-    /// then only checks it, so it gets the small share of recording the export.</param>
+    /// then only checks it and saves the record, so its row and share are those of recording the export.</param>
     public void BeginExport(ExportPlan plan, AfterExportStep afterExport = AfterExportStep.None, bool commentRewrites = true)
     {
         CleanupWarning = "";
@@ -380,7 +380,8 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
         Parts.Add(new ExportPartItem { Index = ExportPartItem.StitchIndex, Label = ExportPartItem.StitchLabel });
         Parts.Add(new ExportPartItem { Index = ExportPartItem.CheckIndex, Label = ExportPartItem.CheckLabel });
         if (afterExport != AfterExportStep.None)
-            Parts.Add(new ExportPartItem { Index = ExportPartItem.AfterExportIndex, Label = ExportPartItem.AfterExportLabel(afterExport) });
+            Parts.Add(new ExportPartItem { Index = ExportPartItem.AfterExportIndex,
+                Label = ExportPartItem.AfterExportLabel(afterExport == AfterExportStep.SourceComment && !commentRewrites ? AfterExportStep.RecordExport : afterExport) });
         bool rewritesSource = afterExport == AfterExportStep.SourceComment && commentRewrites;
         _commentSeconds = rewritesSource && plan.Fingerprint is { SizeBytes: > 0 } source
             ? SourceCommentSeconds(source.SizeBytes) : null;
