@@ -291,7 +291,6 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
         {
             if (!Set(ref _remainingFormatted, value)) return;
             Notify(nameof(TimeHeadline));
-            Notify(nameof(IsProgressIndeterminate));
             Notify(nameof(ProgressDialValue));
         }
     }

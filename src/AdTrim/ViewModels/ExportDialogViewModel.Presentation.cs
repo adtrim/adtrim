@@ -18,9 +18,8 @@ public sealed partial class ExportDialogViewModel
         _ => "EXPORTING YOUR VIDEO",
     };
     public string ProgressCaption => IsCompleted ? "complete" : IsFailed ? "stopped" : "exported";
-    public bool IsProgressIndeterminate => IsExporting && (_progressPhase is ExportPhase.Planning or ExportPhase.Finalizing or ExportPhase.Validating
-        || _progressPhase == ExportPhase.Concatenating && string.IsNullOrEmpty(RemainingFormatted));
-    public double ProgressDialValue => IsProgressIndeterminate ? 0.08 : ProgressPercent;
+    // Every step has a share of the ring by time, so the dial always shows overall progress, never a spinner.
+    public double ProgressDialValue => ProgressPercent;
     public string TimeHeadline => Mode switch
     {
         ExportDialogMode.Completed => "Your video is ready",
@@ -77,7 +76,6 @@ public sealed partial class ExportDialogViewModel
         Notify(nameof(JobTitle));
         Notify(nameof(ProgressCaption));
         Notify(nameof(TimeHeadline));
-        Notify(nameof(IsProgressIndeterminate));
         Notify(nameof(ProgressDialValue));
         Notify(nameof(CurrentPart));
         Notify(nameof(CurrentPartHeading));
