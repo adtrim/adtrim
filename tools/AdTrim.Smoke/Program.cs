@@ -644,8 +644,14 @@ internal static partial class Program
                 folderVm.SelectedAcceleration = ExportAccelerationOption.Software;
                 folderVm.OutputFolder = directory;
                 folderVm.OutputFilename = "page-export.mp4";
-                Invoke(folderDialog, "OnExport", folderDialog, new RoutedEventArgs());
-                Require(folderDialog.IsExportInFlight && folderDialog.ExportTask is not null, "Start an export inside the recording window");
+                // Enter in the filename box exports, as the Export button does.
+                var filenameBox = (TextBox)folderDialog.FindName("OutputFilenameInput");
+                filenameBox.Focus();
+                var enter = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                    PresentationSource.FromVisual(filenameBox), 0, System.Windows.Input.Key.Enter)
+                    { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+                filenameBox.RaiseEvent(enter);
+                Require(folderDialog.IsExportInFlight && folderDialog.ExportTask is not null, "Enter on the setup screen starts an export inside the recording window");
                 folderDialog.Close();
                 Require(vm.IsExportScreen, "A running export cannot be detached from its recording window");
                 window.UpdateLayout();
@@ -653,6 +659,11 @@ internal static partial class Program
                 await folderDialog.ExportTask!;
                 for (int i = 0; i < 100 && folderDialog.IsExportInFlight; i++) await Task.Delay(20);
                 Require(folderVm.IsCompleted, "Embedded export reaches completion");
+                var enterAgain = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                    PresentationSource.FromVisual(folderDialog), 0, System.Windows.Input.Key.Enter)
+                    { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+                folderDialog.RaiseEvent(enterAgain);
+                Require(!folderDialog.IsExportInFlight && folderVm.IsCompleted, "Enter after an export finishes does not start it again");
                 folderDialog.Close();
                 Require(!vm.IsExportScreen && vm.ZoomFactor == savedZoom && vm.PlayheadUs == savedPosition,
                     "Back to editing restores timeline position and zoom");
@@ -685,8 +696,8 @@ internal static partial class Program
                 var stitchRow = progressVm.Parts.First(p => p.Index == ExportPartItem.StitchIndex);
                 progressVm.UpdateProgress(new(ExportPhase.EncodingSegment, 1, 2, 1, 0.95, "Encoding"));
                 progressVm.UpdateProgress(new(ExportPhase.Concatenating, 2, 2, 0, 0.95, "Preparing parts…"));
-                Require(progressVm.RemainingFormatted == "" && progressVm.IsProgressIndeterminate,
-                    "Stitching preparation discards the encoding estimate");
+                Require(progressVm.RemainingFormatted == "" && progressVm.ProgressDialValue == progressVm.ProgressPercent && progressVm.ProgressPercent > 0,
+                    "Stitching preparation discards the encoding estimate and the dial keeps showing overall progress");
                 progressVm.UpdateProgress(new(ExportPhase.Concatenating, 2, 2, 0.5, 0.965, "Stitching parts…", RemainingSeconds: 30));
                 var stitchEstimate = progressVm.RemainingFormatted;
                 await Task.Delay(2200);
@@ -694,8 +705,8 @@ internal static partial class Program
                 Require(stitchRow.Percent == 0.5 && progressVm.RemainingFormatted != stitchEstimate,
                     $"Measured stitching progress drives its own countdown between callbacks ({stitchEstimate} -> {progressVm.RemainingFormatted}, {stitchRow.Percent})");
                 progressVm.UpdateProgress(new(ExportPhase.Finalizing, 2, 2, 1, 0.98, "Finalizing MP4…"));
-                Require(progressVm.RemainingFormatted == "" && progressVm.IsProgressIndeterminate
-                    && progressVm.TimeHeadline == "Finalizing video…", "MP4 finalization never shows a stale countdown");
+                Require(progressVm.RemainingFormatted == "" && progressVm.ProgressDialValue == progressVm.ProgressPercent
+                    && progressVm.TimeHeadline == "Finalizing video…", "MP4 finalization never shows a stale countdown, and the dial keeps showing overall progress");
                 progressDialog.UpdateLayout();
                 Capture(progressDialog, Path.Combine(directory, "finalizing-mp4.png"));
                 var beforeComment = progressVm.ProgressPercent;

@@ -45,6 +45,14 @@ public partial class ExportView : System.Windows.Controls.UserControl, IDisposab
         Loaded += async (_, _) => await LoadOptionsAsync();
         KeyDown += (_, e) =>
         {
+            // Enter on the setup screen exports, as the Export button does. A focused button or an open list
+            // handles its own Enter first, and nothing restarts a finished export.
+            if (e.Key == System.Windows.Input.Key.Enter && _vm is { IsConfiguring: true, ShowEvaluation: false } && !IsExportInFlight)
+            {
+                e.Handled = true;
+                OnExport(this, new RoutedEventArgs());
+                return;
+            }
             if (e.Key != System.Windows.Input.Key.Escape || IsExportInFlight) return;
             Close();
             e.Handled = true;
