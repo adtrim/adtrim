@@ -202,7 +202,7 @@ public sealed class ExportDialogViewModelTests : IDisposable
     // start, in order, and a step that will not run is never shown.
     [Theory]
     [InlineData(AfterExportStep.None, new[] { "Part 1", "Part 2", "Stitch parts", "Check the video" })]
-    [InlineData(AfterExportStep.RecordExport, new[] { "Part 1", "Part 2", "Stitch parts", "Check the video", "Save export status" })]
+    [InlineData(AfterExportStep.RecordExport, new[] { "Part 1", "Part 2", "Stitch parts", "Check the video", "Update project sidecar" })]
     [InlineData(AfterExportStep.SourceComment, new[] { "Part 1", "Part 2", "Stitch parts", "Check the video", "Add comment to source file" })]
     public void TheProgressListShowsEveryStepThatWillRunFromTheStart(AfterExportStep after, string[] rows)
     {

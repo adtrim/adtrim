@@ -29,7 +29,7 @@ public sealed class ExportPartItem : INotifyPropertyChanged
 {
     public const int StitchIndex = 0, EvaluateIndex = -1, CheckIndex = -2, AfterExportIndex = -3;
     public const string StitchLabel = "Stitch parts", CheckLabel = "Check the video",
-        SourceCommentLabel = "Add comment to source file", RecordExportLabel = "Save export status";
+        SourceCommentLabel = "Add comment to source file", RecordExportLabel = "Update project sidecar";
     public static string AfterExportLabel(AfterExportStep step)
         => step == AfterExportStep.SourceComment ? SourceCommentLabel : RecordExportLabel;
     public int Index { get; init; }            // 1-based segments, or one of the step indexes above
