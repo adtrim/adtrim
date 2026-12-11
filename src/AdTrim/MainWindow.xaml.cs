@@ -641,7 +641,7 @@ public partial class MainWindow : Window, IPlaybackScreen
             && previous.Vm.SourcePath == previous.Path && !_playback.After.IsPlaying)
         {
             if (previous.Vm.IsCollapsed) { if (previous.Vm.KeptTimeline.DurationUs > 0) _playback.After.Play(); }
-            else { _playback.After.Play(); _playback.Before.Play(); }
+            else _playback.PlayWhenLoaded(previous.Vm);
         }
     }
 
@@ -1830,7 +1830,7 @@ public partial class MainWindow : Window, IPlaybackScreen
                 ExportHost.Visibility = Visibility.Collapsed;
                 EditorWorkspace.Visibility = Visibility.Visible;
                 vm.IsExportScreen = false;
-                if (_reopenPreviewsOnReturn is { } reopen) { _reopenPreviewsOnReturn = null; _ = reopen(); }
+                if (_reopenPreviewsOnReturn is { } reopen) { _reopenPreviewsOnReturn = null; reopen(); }
                 if (vm.ShowWaveform && vm.SourcePath is { } waveformPath && _media is not null) _timelineMedia.EnsureAudioPass(vm, waveformPath, _media);
                 if (vm.ShowThumbnails && vm.SourcePath is { } thumbnailPath && _media is not null) _timelineMedia.StartThumbnailLoad(vm, thumbnailPath, _media);
             }

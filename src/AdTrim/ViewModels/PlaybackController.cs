@@ -204,6 +204,12 @@ public sealed class PlaybackController(IPlaybackScreen screen)
             Before.Pause();
             PlayUntilUs = null;
         }
+        else if (After.IsLoading || Before.IsLoading)
+        {
+            // A second press before playback starts takes the first one back.
+            if (_playWaiting is null) PlayWhenLoaded(vm);
+            else _playWaiting = null;
+        }
         else
         {
             // Re-sync before playback starts: Pane B at playhead, Pane A at
@@ -411,10 +417,29 @@ public sealed class PlaybackController(IPlaybackScreen screen)
     // ---- Reopening ----
 
     /// <summary>
-    /// Opens the recording again at <paramref name="position"/>, as after a source comment rewrote it.
-    /// The panes open one at a time: an AMD driver crashed creating both video outputs at once.
+    /// Plays both panes once they have loaded. Players load in turn (<see cref="PlayerLoadGate"/>), so panes
+    /// opened already playing would start apart and stay apart. A pause before then withdraws it.
     /// </summary>
-    public async Task ReopenAsync(MainViewModel vm, string path, long position)
+    public async void PlayWhenLoaded(MainViewModel vm)
+    {
+        string? path = vm.SourcePath;
+        var request = _playWaiting = new object();
+        int pauses = After.PauseCount;
+        bool StillWanted() => ReferenceEquals(_playWaiting, request) && !screen.Closing && ReferenceEquals(screen.Current, vm)
+            && vm.SourcePath == path && !vm.IsCollapsed && !After.IsPlaying && After.PauseCount == pauses && !_scrubbing;
+        bool Loading() => After.IsLoading || Before.IsLoading;
+        for (int i = 0; i < 400 && StillWanted() && Loading(); i++) await Task.Delay(25);
+        bool play = StillWanted() && !Loading();
+        if (ReferenceEquals(_playWaiting, request)) _playWaiting = null;
+        if (play) PlayPauseBoth();
+    }
+
+    private object? _playWaiting;
+
+    /// <summary>
+    /// Opens the recording again at <paramref name="position"/>, as after a source comment rewrote it.
+    /// </summary>
+    public void Reopen(MainViewModel vm, string path, long position)
     {
         if (vm.SourcePath != path) return;
         try
@@ -427,8 +452,6 @@ public sealed class PlaybackController(IPlaybackScreen screen)
             else
             {
                 After.Open(path, position);
-                for (int i = 0; i < 200 && After.IsLoading; i++) await Task.Delay(25);
-                if (vm.SourcePath != path) return;
                 Before.Open(path, Math.Max(0, position - FrameDurationUs(vm)));
             }
             if (screen.Media is { } media)

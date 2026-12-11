@@ -33,6 +33,8 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
     private (long TimeUs, bool Exact)? _pendingSeek;
     private int _audioStream = -1;
     private readonly object _seekLock = new();
+    // The load waiting for or holding the PlayerLoadGate turn. A newer Open or a Stop makes it stale.
+    private int _loadId;
     private int _previousFrameSteps;
     private volatile bool _seeking;
     public bool IsSeeking => _seeking;
@@ -87,8 +89,10 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
         lock (_seekLock)
         {
             PreviousFrameTargetUs = null;
+            _loadId++;
             if (_ctx != IntPtr.Zero) Command(_ctx, "stop");
             _loading = false;
+            PlayerLoadGate.Shared.Leave(this);
         }
     }
     private CancellationTokenSource? _eventLoopCts;
@@ -253,7 +257,12 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
                     {
                         // mpv_event_end_file begins with reason and error.
                         var reason = Marshal.ReadInt32(ev.Data);
-                        if (reason == 4) { _loading = false; PlaybackFailed?.Invoke(this, "Playback could not load this timeline."); }
+                        if (reason == 4)
+                        {
+                            _loading = false;
+                            PlayerLoadGate.Shared.Leave(this);
+                            PlaybackFailed?.Invoke(this, "Playback could not load this timeline.");
+                        }
                         break;
                     }
                     case MpvEventId.FileLoaded:
@@ -272,8 +281,11 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
                     {
                         lock (_seekLock)
                         {
+                            // A seek in the previous file can finish while the new one waits its turn to load.
+                            if (_loading && !_fileLoaded) break;
                             bool wasLoading = _loading;
                             _loading = false;
+                            if (wasLoading) PlayerLoadGate.Shared.Leave(this);
                             var hasPosition = mpv_get_property(_ctx, "time-pos", MpvFormat.Double, out double position) == 0
                                 && double.IsFinite(position);
                             // An exact seek can land beyond the requested timestamp. Backstep
@@ -352,13 +364,32 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
             mpv_set_property_string(_ctx, "pause", play ? "no" : "yes");
             mpv_set_property_string(_ctx, "start", (startUs / 1_000_000m).ToString("0.######", CultureInfo.InvariantCulture));
             mpv_set_property_string(_ctx, "cache", buffered ? "yes" : "auto");
-            // mpv's "loadfile" command - args are <path> [<flags>]. "replace"
-            // (the default) loads + plays-or-pauses according to the `pause`
-            // property, which we set to yes during Initialize.
-            var rc = Command(_ctx, "loadfile", path.StartsWith("edl://", StringComparison.Ordinal) ? path : NativePath.ForNative(path), "replace");
-            if (rc < 0) throw new InvalidOperationException($"mpv loadfile failed: {rc}");
+            int loadId = ++_loadId;
+            if (PlayerLoadGate.Shared.Enter(this, () => LoadInTurn(loadId, path)) && Load(path) is var rc and < 0)
+            {
+                PlayerLoadGate.Shared.Leave(this);
+                throw new InvalidOperationException($"mpv loadfile failed: {rc}");
+            }
         }
     }
+
+    private void LoadInTurn(int loadId, string path)
+    {
+        lock (_seekLock)
+        {
+            if (_disposed || loadId != _loadId) return;
+            if (Load(path) >= 0) return;
+            _loading = false;
+            PlayerLoadGate.Shared.Leave(this);
+        }
+        PlaybackFailed?.Invoke(this, "Playback could not load this timeline.");
+    }
+
+    // mpv's "loadfile" command - args are <path> [<flags>]. "replace"
+    // (the default) loads + plays-or-pauses according to the `pause`
+    // property, which we set to yes during Initialize.
+    private int Load(string path)
+        => Command(_ctx, "loadfile", path.StartsWith("edl://", StringComparison.Ordinal) ? path : NativePath.ForNative(path), "replace");
 
     public void Play()
     {
@@ -371,8 +402,12 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Changes with every <see cref="Pause"/>, so a play waiting for a load can tell it was withdrawn.</summary>
+    public int PauseCount { get; private set; }
+
     public void Pause()
     {
+        PauseCount++;
         if (_ctx == IntPtr.Zero) return;
         int paused = 1;
         mpv_set_property(_ctx, "pause", MpvFormat.Flag, ref paused);
@@ -470,7 +505,8 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
-        _disposed = true;
+        // Under the lock, so a load taking its turn has either finished with the handle or sees this.
+        lock (_seekLock) _disposed = true;
         _eventLoopCts?.Cancel();
         // The event pump must stop before its native handle is destroyed.
         _eventLoop?.Join();
@@ -484,6 +520,7 @@ public sealed class MpvPreviewViewModel : INotifyPropertyChanged, IDisposable
         }
         _initialized = false;
         _currentPath = null;
+        PlayerLoadGate.Shared.Leave(this);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

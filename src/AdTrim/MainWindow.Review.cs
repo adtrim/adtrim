@@ -182,9 +182,10 @@ public partial class MainWindow
         {
             _playback.After.SetMuted(true);
             _playback.Before.SetMuted(muted);
-            _playback.After.Open(vm.SourcePath, sourceUs, playing);
-            _playback.Before.Open(vm.SourcePath, Math.Max(0, sourceUs - PlaybackController.FrameDurationUs(vm)), playing);
+            _playback.After.Open(vm.SourcePath, sourceUs);
+            _playback.Before.Open(vm.SourcePath, Math.Max(0, sourceUs - PlaybackController.FrameDurationUs(vm)));
             vm.PlayheadUs = sourceUs;
+            if (playing) _playback.PlayWhenLoaded(vm);
             MpvViewBefore.Visibility = Visibility.Visible;
             UpdateNoFrameOverlay(vm);
             vm.StatusOverride = null;

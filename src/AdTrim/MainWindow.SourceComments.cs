@@ -100,15 +100,13 @@ public partial class MainWindow
             vm.IsBusy = busy;
             if (stopped && !SourceCommentService.HasPendingUpdate(plan.SourcePath))
             {
-                // Reopening creates each player's Direct3D video output again. An AMD driver crashed doing
-                // that for both players at once behind the export screen, so wait for the editor and
-                // open them one at a time.
+                // Reopening creates each player's video output again, so wait until the editor can show it.
                 string path = plan.SourcePath;
-                if (vm.IsExportScreen) _reopenPreviewsOnReturn = () => _playback.ReopenAsync(vm, path, position);
-                else _ = _playback.ReopenAsync(vm, path, position);
+                if (vm.IsExportScreen) _reopenPreviewsOnReturn = () => _playback.Reopen(vm, path, position);
+                else _playback.Reopen(vm, path, position);
             }
         }
     }
 
-    private Func<Task>? _reopenPreviewsOnReturn;
+    private Action? _reopenPreviewsOnReturn;
 }

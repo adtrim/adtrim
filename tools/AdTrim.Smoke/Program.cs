@@ -1189,6 +1189,39 @@ internal static partial class Program
                 var index = Array.FindIndex(frames, f => Math.Abs(f - after.PositionUs) <= 2);
                 return Math.Abs(after.PositionUs - target) <= 2 && index > 0 && Math.Abs(frames[index - 1] - before.PositionUs) <= 2;
             }
+            // The panes load one after the other, so play must wait for both or they start apart.
+            window.Test.SeekTo(vm, 1_000_000, true);
+            await WaitForPanes();
+            window.Test.SetCollapsed(vm, true);
+            await WaitForPanes();
+            window.Test.SetCollapsed(vm, false);
+            Require(after.IsLoading || before.IsLoading, "Leaving the collapsed preview loads both panes again");
+            window.Test.PlayPauseBoth();
+            window.Test.PlayPauseBoth();
+            await WaitForPanes();
+            await Task.Delay(200);
+            Require(!after.IsPlaying && !before.IsPlaying, "Pressing play twice while the panes load leaves them paused");
+            window.Test.PlayPauseBoth();
+            for (int i = 0; i < 100 && !(after.IsPlaying && before.IsPlaying); i++) await Task.Delay(20);
+            window.Test.SetCollapsed(vm, true);
+            await WaitForPanes();
+            window.Test.SetCollapsed(vm, false);
+            for (int i = 0; i < 300 && !(after.IsPlaying && before.IsPlaying); i++) await Task.Delay(20);
+            await Task.Delay(500);
+            long apart = Math.Abs(after.PositionUs - before.PositionUs);
+            Require(after.IsPlaying && before.IsPlaying && apart < 120_000,
+                $"Panes resume together after the collapsed preview: {apart} us apart ({Path.GetFileName(path)})");
+            window.Test.SetCollapsed(vm, true);
+            await WaitForPanes();
+            window.Test.SetCollapsed(vm, false);
+            after.Pause(); before.Pause();
+            await WaitForPanes();
+            await Task.Delay(200);
+            Require(!after.IsPlaying && !before.IsPlaying, "A pause while the panes load withdraws the waiting playback");
+            window.Test.PlayPauseBoth();
+            for (int i = 0; i < 100 && !(after.IsPlaying && before.IsPlaying); i++) await Task.Delay(20);
+            window.Test.PlayPauseBoth();
+            await WaitForPanes();
             window.Test.BeginScrub();
             for (long t = 1_000_000; t <= 6_800_000; t += 50_000)
             {
