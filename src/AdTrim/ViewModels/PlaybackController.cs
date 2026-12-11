@@ -81,6 +81,101 @@ public sealed class PlaybackController(IPlaybackScreen screen)
         }
     }
 
+    // ---- Drag scrubbing ----
+
+    // Mouse moves arrive far faster than mpv can decode. While dragging, both panes take exact
+    // seeks (pane B on the frame, pane A one nominal frame earlier) with at most one pair in
+    // flight; the latest position waits for the previous pair to land. Once the drag rests for
+    // ScrubSettleMs, or on release, pane A finds the real preceding frame, which differs from the
+    // nominal one on irregular footage.
+    private const int ScrubSettleMs = 100;
+    private bool _scrubbing;
+    private bool _scrubSettled;
+    private bool _scrubResume;
+    private long? _scrubPendingUs;
+    private long _scrubTargetUs;
+    private DispatcherTimer? _scrubSettleTimer;
+
+    /// <summary>A timeline drag owns the playhead; player position reports must not move it.</summary>
+    public bool IsScrubbing => _scrubbing;
+
+    public void BeginScrub()
+    {
+        if (_scrubbing) return;
+        _frameRecovery?.Cancel();
+        ResetShuttle();
+        _scrubbing = true;
+        _scrubResume = After.IsPlaying;
+        PlayUntilUs = null;
+        if (_scrubResume) { After.Pause(); Before.Pause(); }
+    }
+
+    public void ScrubTo(MainViewModel vm, long timeUs)
+    {
+        if (!_scrubbing) return;
+        timeUs = Math.Max(0, Math.Min(vm.DurationUs, timeUs));
+        vm.PlayheadUs = vm.IsCollapsed && vm.KeptTimeline.DurationUs > 0
+            ? vm.KeptTimeline.ToSource(vm.KeptTimeline.ToOutput(timeUs)) : timeUs;
+        _frameRecovery?.Cancel();
+        _scrubSettled = false;
+        _scrubTargetUs = timeUs;
+        _scrubPendingUs = timeUs;
+        _scrubSettleTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(ScrubSettleMs), DispatcherPriority.Normal,
+            (_, _) => SettleScrub(), Dispatcher.CurrentDispatcher);
+        _scrubSettleTimer.Stop();
+        _scrubSettleTimer.Start();
+        PumpScrub(vm);
+    }
+
+    /// <summary>Called when a pane finishes a seek during a drag: sends the latest drag position,
+    /// or after settling lets pane A find the preceding frame.</summary>
+    public void PumpScrub(MainViewModel vm)
+    {
+        if (!_scrubbing) return;
+        if (_scrubSettled) { MaybeResyncPanes(vm); return; }
+        if (_scrubPendingUs is not { } timeUs || After.IsLoading || After.IsSeeking
+            || (!vm.IsCollapsed && (Before.IsLoading || Before.IsSeeking))) return;
+        _scrubPendingUs = null;
+        if (vm.IsCollapsed)
+        {
+            if (vm.KeptTimeline.DurationUs > 0) After.SeekUsExact(vm.KeptTimeline.ToOutput(timeUs));
+            return;
+        }
+        After.SeekUsExact(timeUs);
+        Before.SeekUsExact(Math.Max(0, timeUs - FrameDurationUs(vm)));
+    }
+
+    private void SettleScrub()
+    {
+        _scrubSettleTimer?.Stop();
+        if (!_scrubbing || _scrubSettled || screen.Current is not { IsFileLoaded: true } vm) return;
+        _scrubSettled = true;
+        // With nothing pending, the panes already hold or are seeking to the target; when they
+        // land, PumpScrub resyncs pane A. Re-seeking would only decode the same frames again.
+        if (_scrubPendingUs is null) { MaybeResyncPanes(vm); return; }
+        _scrubPendingUs = null;
+        SeekTo(vm, _scrubTargetUs, exact: true);
+    }
+
+    public void EndScrub(MainViewModel vm, long timeUs)
+    {
+        if (!_scrubbing) return;
+        _scrubSettleTimer?.Stop();
+        var landed = _scrubSettled && timeUs == _scrubTargetUs;
+        var resume = _scrubResume;
+        _scrubbing = false;
+        _scrubSettled = false;
+        _scrubPendingUs = null;
+        _scrubResume = false;
+        if (!landed) SeekTo(vm, timeUs, exact: true);
+        else MaybeResyncPanes(vm);
+        if (resume)
+        {
+            After.Play();
+            if (!vm.IsCollapsed) Before.Play();
+        }
+    }
+
     // ---- Play, pause, frame steps ----
 
     /// <summary>
@@ -227,6 +322,12 @@ public sealed class PlaybackController(IPlaybackScreen screen)
 
     public void ResetShuttle()
     {
+        // Switching recordings or taking over playback ends any drag without its release seek.
+        _scrubSettleTimer?.Stop();
+        _scrubbing = false;
+        _scrubSettled = false;
+        _scrubPendingUs = null;
+        _scrubResume = false;
         StopRewind();
         if (_shuttle > 1) { After.SetSpeed(1); Before.SetSpeed(1); }
         _shuttle = 0;
@@ -245,7 +346,7 @@ public sealed class PlaybackController(IPlaybackScreen screen)
 
     public void MaybeResyncPanes(MainViewModel vm)
     {
-        if (vm.IsCollapsed || After.IsLoading || Before.IsLoading
+        if ((_scrubbing && !_scrubSettled) || vm.IsCollapsed || After.IsLoading || Before.IsLoading
             || After.IsSeeking || Before.IsSeeking) return;
         if (After.IsPlaying || Before.IsPlaying) return;
         var target = After.PositionUs;

@@ -1147,6 +1147,38 @@ internal static partial class Program
                 Require(index > 0 && !before.IsSeeking && !after.IsSeeking && Math.Abs(frames[index - 1] - before.PositionUs) <= 2,
                     $"Actual predecessor at {target}: {before.PositionUs} -> {after.PositionUs} ({Path.GetFileName(path)})");
             }
+            // Drag scrub. Keyframe landings must not pull the playhead off the cursor; resting on a
+            // spot settles to the exact frame pair while still dragging; release lands exactly.
+            async Task WaitForPanes()
+            {
+                for (int i = 0; i < 500 && (before.IsSeeking || after.IsSeeking || before.IsLoading || after.IsLoading
+                    || window.Test.FrameRecoveryPending); i++)
+                    await Task.Delay(20);
+            }
+            bool HasFramePair(long target)
+            {
+                var index = Array.FindIndex(frames, f => Math.Abs(f - after.PositionUs) <= 2);
+                return Math.Abs(after.PositionUs - target) <= 2 && index > 0 && Math.Abs(frames[index - 1] - before.PositionUs) <= 2;
+            }
+            window.Test.BeginScrub();
+            for (long t = 1_000_000; t <= 6_800_000; t += 50_000)
+            {
+                window.Test.ScrubTo(vm, t);
+                await Task.Delay(5);
+            }
+            await Task.Delay(50); // Inside the settle delay, so this still observes the fast-seek phase.
+            Require(window.Test.IsScrubbing && vm.PlayheadUs == 6_800_000,
+                $"Scrub playhead stays on the cursor while seeks land: {vm.PlayheadUs} ({Path.GetFileName(path)})");
+            await Task.Delay(500);
+            await WaitForPanes();
+            Require(window.Test.IsScrubbing && HasFramePair(6_800_000),
+                $"Resting mid-drag settles to the exact frame pair: {before.PositionUs} -> {after.PositionUs} ({Path.GetFileName(path)})");
+            window.Test.ScrubTo(vm, 8_500_000);
+            window.Test.EndScrub(vm, 9_000_000);
+            await Task.Delay(300);
+            await WaitForPanes();
+            Require(!window.Test.IsScrubbing && vm.PlayheadUs == 9_000_000 && HasFramePair(9_000_000),
+                $"Releasing a scrub lands exactly: {before.PositionUs} -> {after.PositionUs} ({Path.GetFileName(path)})");
             Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))), "Timing fixture unchanged");
             var displayed = after.PositionUs;
             before.SeekPreviousFrame(displayed, displayed + 1);

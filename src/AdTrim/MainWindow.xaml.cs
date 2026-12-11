@@ -348,6 +348,8 @@ public partial class MainWindow : Window, IPlaybackScreen
                 _playback.MaybeResyncPanes(vm);
                 return;
             }
+            // A drag owns the playhead; keyframe landings would pull it away from the cursor.
+            if (_playback.IsScrubbing) return;
 
             if (vm.IsCollapsed)
             {
@@ -366,7 +368,11 @@ public partial class MainWindow : Window, IPlaybackScreen
         }
         else if (e.PropertyName == nameof(MpvPreviewViewModel.IsSeeking))
         {
-            if (DataContext is MainViewModel currentVm)
+            if (DataContext is MainViewModel scrubVm && _playback.IsScrubbing)
+            {
+                _playback.PumpScrub(scrubVm);
+            }
+            else if (DataContext is MainViewModel currentVm)
             {
                 // A repeated seek can finish at the same native position, so no
                 // PositionUs notification replaces the optimistic scrub position.
@@ -2152,5 +2158,17 @@ public partial class MainWindow : Window, IPlaybackScreen
             _playback.After.Play();
             _playback.Before.Play();
         }
+    }
+
+    private void OnTimelineScrubStarted(object? sender, EventArgs e) => _playback.BeginScrub();
+
+    private void OnTimelineScrubMoved(object? sender, long timeUs)
+    {
+        if (DataContext is MainViewModel vm) _playback.ScrubTo(vm, timeUs);
+    }
+
+    private void OnTimelineScrubEnded(object? sender, long timeUs)
+    {
+        if (DataContext is MainViewModel vm) _playback.EndScrub(vm, timeUs);
     }
 }

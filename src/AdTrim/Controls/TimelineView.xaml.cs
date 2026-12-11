@@ -505,6 +505,7 @@ public partial class TimelineView : UserControl
             if (_vm.IsCollapsed) SeekRequested?.Invoke(this, (seg.StartUs, false, true, null));
             else _vm.SelectSegment(seg);
             Redraw();
+            ArmScrub(e);
             e.Handled = true;
         }
     }
@@ -867,6 +868,7 @@ public partial class TimelineView : UserControl
     private void OnTimelineHover(object sender, MouseEventArgs e)
     {
         if (_vm is null) return;
+        TrackScrub(e);
         var width = LayoutRoot.ActualWidth;
         if (width <= 0) return;
         var pos = e.GetPosition(LayoutRoot);
@@ -971,6 +973,80 @@ public partial class TimelineView : UserControl
             SeekRequested?.Invoke(this, (timeUs, StartPlaying: false, Exact: false, StopAtUs: null));
         }
         Redraw();
+        ArmScrub(e);
+    }
+
+    // -------------------------------------------------------------------
+    // Drag to scrub (empty timeline or segment bands; markers drag themselves)
+    // -------------------------------------------------------------------
+
+    /// <summary>A left-button drag passed the drag threshold; the host pauses and enters scrub mode.</summary>
+    public event EventHandler? ScrubStarted;
+    /// <summary>The drag moved to this source time.</summary>
+    public event EventHandler<long>? ScrubMoved;
+    /// <summary>The drag ended at this source time; the host lands exactly there.</summary>
+    public event EventHandler<long>? ScrubEnded;
+
+    private bool _scrubArmed;
+    private bool _scrubActive;
+    private Point _scrubStartPoint;
+    private long _scrubLastUs;
+
+    // Capture on the surface, not the clicked band: selection redraws replace the bands.
+    private void ArmScrub(MouseButtonEventArgs e)
+    {
+        if (_vm is null || _vm.DurationUs <= 0) return;
+        _scrubArmed = true;
+        _scrubActive = false;
+        _scrubStartPoint = e.GetPosition(LayoutRoot);
+        _scrubLastUs = _vm.PlayheadUs;
+        Surface.CaptureMouse();
+    }
+
+    private long ScrubTimeAt(MouseEventArgs e)
+    {
+        var width = LayoutRoot.ActualWidth;
+        var x = Math.Clamp(e.GetPosition(LayoutRoot).X, 0, width);
+        return FrameSnap.Clamp(TimeOfX(x, width), 0, _vm!.DurationUs);
+    }
+
+    private void TrackScrub(MouseEventArgs e)
+    {
+        if (!_scrubArmed || _vm is null || e.LeftButton != MouseButtonState.Pressed || LayoutRoot.ActualWidth <= 0) return;
+        if (!_scrubActive)
+        {
+            if (Math.Abs(e.GetPosition(LayoutRoot).X - _scrubStartPoint.X) < DragThresholdPx) return;
+            _scrubActive = true;
+            ScrubStarted?.Invoke(this, EventArgs.Empty);
+        }
+        var timeUs = ScrubTimeAt(e);
+        if (timeUs == _scrubLastUs) return;
+        _scrubLastUs = timeUs;
+        ScrubMoved?.Invoke(this, timeUs);
+    }
+
+    private void OnSurfaceMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_scrubArmed) return;
+        var wasActive = _scrubActive;
+        _scrubArmed = false;
+        _scrubActive = false;
+        Surface.ReleaseMouseCapture();
+        if (wasActive && _vm is not null && LayoutRoot.ActualWidth > 0)
+        {
+            ScrubEnded?.Invoke(this, ScrubTimeAt(e));
+            e.Handled = true;
+        }
+    }
+
+    // Alt+Tab or a dialog takes the mouse without a button-up: land where the drag last was.
+    private void OnSurfaceLostCapture(object sender, MouseEventArgs e)
+    {
+        if (!_scrubArmed) return;
+        var wasActive = _scrubActive;
+        _scrubArmed = false;
+        _scrubActive = false;
+        if (wasActive) ScrubEnded?.Invoke(this, _scrubLastUs);
     }
 
     private void OnBackgroundContextMenu(object sender, MouseButtonEventArgs e)

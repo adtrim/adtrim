@@ -790,7 +790,10 @@
                             RefineRequested="OnTimelineRefineRequested"
                             ConfirmedMarkerUnlockRequested="OnTimelineConfirmedMarkerUnlockRequested"
                             NudgeRequested="OnTimelineNudgeRequested"
-                            SeekRequested="OnTimelineSeekRequested"/>
+                            SeekRequested="OnTimelineSeekRequested"
+                            ScrubStarted="OnTimelineScrubStarted"
+                            ScrubMoved="OnTimelineScrubMoved"
+                            ScrubEnded="OnTimelineScrubEnded"/>
       </ScrollViewer>
     </Border>
 

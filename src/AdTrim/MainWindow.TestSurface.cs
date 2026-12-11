@@ -48,6 +48,10 @@ public partial class MainWindow
         // Playback
         public void SeekTo(MainViewModel vm, long timeUs, bool exact = true) => window._playback.SeekTo(vm, timeUs, exact);
         public void PlayPauseBoth() => window._playback.PlayPauseBoth();
+        public void BeginScrub() => window._playback.BeginScrub();
+        public void ScrubTo(MainViewModel vm, long timeUs) => window._playback.ScrubTo(vm, timeUs);
+        public void EndScrub(MainViewModel vm, long timeUs) => window._playback.EndScrub(vm, timeUs);
+        public bool IsScrubbing => window._playback.IsScrubbing;
         public void StepFrame(MainViewModel vm, int direction) => window._playback.StepFrame(vm, direction);
         public void Shuttle(MainViewModel vm, Key key) => window._playback.Shuttle(vm, key);
         public void RewindTick() => window._playback.RewindTick();

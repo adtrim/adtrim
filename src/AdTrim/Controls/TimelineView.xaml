@@ -7,9 +7,11 @@
              UseLayoutRounding="True"
              ClipToBounds="False">
 
-  <Border Background="{StaticResource Bg.Surface2}" CornerRadius="4" Padding="10,8,10,6"
+  <Border x:Name="Surface" Background="{StaticResource Bg.Surface2}" CornerRadius="4" Padding="10,8,10,6"
           BorderBrush="{StaticResource Border.Subtle}" BorderThickness="0,1,0,0"
           MouseLeftButtonDown="OnBackgroundClicked"
+          MouseLeftButtonUp="OnSurfaceMouseUp"
+          LostMouseCapture="OnSurfaceLostCapture"
           MouseRightButtonUp="OnBackgroundContextMenu"
           MouseMove="OnTimelineHover"
           MouseLeave="OnTimelineLeave">
