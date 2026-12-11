@@ -253,7 +253,7 @@ public partial class ExportView : System.Windows.Controls.UserControl, IDisposab
         _afterExport = AfterSuccessfulExportAsync is null ? AfterExportStep.None
             : SourceComment.Add ? AfterExportStep.SourceComment : AfterExportStep.RecordExport;
         ct.ThrowIfCancellationRequested();
-        _vm!.BeginExport(AcceptedPlan!, _afterExport);
+        _vm!.BeginExport(AcceptedPlan!, _afterExport, SourceComment.Rewrites);
         await RunExportWithRecoveryAsync(progress, ct);
     }
 

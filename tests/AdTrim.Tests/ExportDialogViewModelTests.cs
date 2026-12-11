@@ -285,6 +285,52 @@ public sealed class ExportDialogViewModelTests : IDisposable
         Assert.Equal(0.75, AdTrim.ViewModels.ExportDialogViewModel.ExportShare(TimeSpan.FromSeconds(60), 0.001, comment, 0.75));
     }
 
+    // Each finished row keeps the ring's value from when it finished, so a finished export shows how the
+    // estimate paced against the step times (the ring read 51% at 90% of one run).
+    [Fact]
+    public void FinishedRowsKeepTheRingValueTheyFinishedAt()
+    {
+        var vm = Setup();
+        vm.BeginExport(vm.BuildPlan()!);
+        vm.UpdateProgress(new(ExportPhase.EncodingSegment, 1, 2, 0.5, 0.2, "Encoding"));
+        vm.UpdateProgress(new(ExportPhase.EncodingSegment, 2, 2, 0, 0.4, "Encoding"));
+        var first = vm.Parts.First();
+        Assert.Equal("40% done", first.StatusText);
+        // Later progress does not move a finished row's stamp.
+        vm.UpdateProgress(new(ExportPhase.EncodingSegment, 2, 2, 0.5, 0.7, "Encoding"));
+        Assert.Equal("40% done", first.StatusText);
+        Assert.Equal("50%", vm.Parts[1].StatusText);
+
+        vm.MarkComplete();
+        Assert.Equal("40% done", first.StatusText);
+        Assert.Equal("100% done", vm.Parts.Last().StatusText);
+
+        // A restart starts every row over, so stamps from the failed attempt go.
+        var restarted = Setup();
+        restarted.BeginExport(restarted.BuildPlan()!);
+        restarted.UpdateProgress(new(ExportPhase.EncodingSegment, 2, 2, 0, 0.4, "Encoding"));
+        restarted.UpdateProgress(new(ExportPhase.Restarting, 0, 2, 0, 0, "Restarting"));
+        Assert.Equal("queued", restarted.Parts.First().StatusText);
+        Assert.Null(restarted.Parts.First().RingAtDone);
+    }
+
+    // A comment that is already current is only checked: the export keeps almost all of the ring, as it does
+    // when only the export record follows. Seen with a re-export that sat at 51% for 90% of its run.
+    [Fact]
+    public void ACurrentSourceCommentLeavesTheRingToTheExport()
+    {
+        var vm = Setup();
+        vm.BeginExport(vm.BuildPlan()!, AfterExportStep.SourceComment, commentRewrites: false);
+        vm.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
+        Assert.Equal(0.99, vm.ProgressPercent, 6);
+        Assert.Equal(ExportPartItem.SourceCommentLabel, vm.Parts.Last().Label);
+
+        var rewriting = Setup();
+        rewriting.BeginExport(rewriting.BuildPlan()!, AfterExportStep.SourceComment);
+        rewriting.UpdateProgress(new(ExportPhase.Done, 2, 2, 1, 1, "Export complete"));
+        Assert.True(rewriting.ProgressPercent < 0.9);
+    }
+
     // "~00:00 remaining" while the source is still being verified claims the step already finished.
     [Fact]
     public void AStepStillRunningNeverClaimsNoTimeRemains()

@@ -48,6 +48,23 @@ public sealed class SourceCommentTests : IDisposable
     }
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 
+    // The export ring sizes the comment step from this. Re-exporting the same day with the same version
+    // finds the comment already current, so the step rewrites nothing and must not get half the ring.
+    [Fact]
+    public async Task OnlyAChangingCommentCountsAsARewriteOfTheSource()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        string source = Fixture(), current = FilePath("current.mp4");
+        Assert.True(AdTrim.ViewModels.ExportHandoff.SourceCommentRewrites(source, today));
+        await Mp4Comments.StageAsync(source, current, AppVersion.Numeric, today, default);
+        Assert.False(AdTrim.ViewModels.ExportHandoff.SourceCommentRewrites(current, today));
+        Assert.True(AdTrim.ViewModels.ExportHandoff.SourceCommentRewrites(current, today.AddDays(1)));
+        // Unreadable or missing: assume the full rewrite; the comment step itself reports the problem.
+        File.WriteAllBytes(FilePath("damaged.mp4"), new byte[64]);
+        Assert.True(AdTrim.ViewModels.ExportHandoff.SourceCommentRewrites(FilePath("damaged.mp4"), today));
+        Assert.True(AdTrim.ViewModels.ExportHandoff.SourceCommentRewrites(FilePath("missing.mp4"), today));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

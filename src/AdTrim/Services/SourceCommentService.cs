@@ -10,7 +10,8 @@ namespace AdTrim.Services;
 public readonly record struct SourceCommentProgress(bool Restoring, string Step, double Fraction);
 
 /// <summary>Whether an export adds the source comment, decided when it starts. Failure explains why the choice could not be read.</summary>
-public readonly record struct SourceCommentChoice(bool Add, string? Failure = null);
+/// <param name="Rewrites">False when the source's comment is already current, so adding it rewrites nothing.</param>
+public readonly record struct SourceCommentChoice(bool Add, string? Failure = null, bool Rewrites = true);
 
 /// <summary>Recoverable source/comment and project fingerprint transaction.</summary>
 public static class SourceCommentService

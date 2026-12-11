@@ -64,6 +64,7 @@ public sealed class ExportPartItem : INotifyPropertyChanged
                     break;
                 case ExportPartStatus.Queued:
                     _partTimer.Reset();
+                    RingAtDone = null;
                     break;
             }
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
@@ -100,9 +101,19 @@ public sealed class ExportPartItem : INotifyPropertyChanged
         get => _statusDetail;
         set { _statusDetail = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText))); }
     }
+    /// <summary>The overall ring when this row finished, so a finished export shows how its estimate paced against each step's time.</summary>
+    public double? RingAtDone { get; private set; }
+
+    public void StampRing(double ring)
+    {
+        if (!IsDone || RingAtDone is not null) return;
+        RingAtDone = ring;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+    }
+
     public string StatusText => Status switch
     {
-        ExportPartStatus.Done => "done",
+        ExportPartStatus.Done => RingAtDone is { } ring ? $"{ring * 100:0}% done" : "done",
         ExportPartStatus.Queued => "queued",
         ExportPartStatus.InProgress => StatusDetail ?? $"{Percent * 100:0}%",
         ExportPartStatus.Failed => "stopped",
@@ -348,7 +359,9 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
     // -------- progress-view orchestration --------
 
     /// <summary>Switch to the progress view and seed the parts list with every step that will run, in order.</summary>
-    public void BeginExport(ExportPlan plan, AfterExportStep afterExport = AfterExportStep.None)
+    /// <param name="commentRewrites">False when the source's comment is already current: the comment step
+    /// then only checks it, so it gets the small share of recording the export.</param>
+    public void BeginExport(ExportPlan plan, AfterExportStep afterExport = AfterExportStep.None, bool commentRewrites = true)
     {
         CleanupWarning = "";
         FallbackNotice = "";
@@ -368,14 +381,10 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
         Parts.Add(new ExportPartItem { Index = ExportPartItem.CheckIndex, Label = ExportPartItem.CheckLabel });
         if (afterExport != AfterExportStep.None)
             Parts.Add(new ExportPartItem { Index = ExportPartItem.AfterExportIndex, Label = ExportPartItem.AfterExportLabel(afterExport) });
-        _commentSeconds = afterExport == AfterExportStep.SourceComment && plan.Fingerprint is { SizeBytes: > 0 } source
+        bool rewritesSource = afterExport == AfterExportStep.SourceComment && commentRewrites;
+        _commentSeconds = rewritesSource && plan.Fingerprint is { SizeBytes: > 0 } source
             ? SourceCommentSeconds(source.SizeBytes) : null;
-        _exportShare = afterExport switch
-        {
-            AfterExportStep.None => 1,
-            AfterExportStep.RecordExport => 0.99,
-            _ => DefaultExportShareWithComment,
-        };
+        _exportShare = afterExport == AfterExportStep.None ? 1 : rewritesSource ? DefaultExportShareWithComment : 0.99;
         _exportTimeStart = TimeSpan.Zero;
         _recordingBase = null;
 
@@ -527,6 +536,7 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
                 break;
         }
 
+        foreach (var part in Parts) part.StampRing(ProgressPercent);
         RefreshElapsed();
         RefreshRemaining();
         RefreshPresentation();
@@ -630,6 +640,7 @@ public sealed partial class ExportDialogViewModel : INotifyPropertyChanged
         StopTickTimer();
         foreach (var part in Parts) part.Status = ExportPartStatus.Done;
         ProgressPercent = 1;
+        foreach (var part in Parts) part.StampRing(1);
         ProgressLine = "Export complete";
         RemainingFormatted = "";
         Mode = ExportDialogMode.Completed;

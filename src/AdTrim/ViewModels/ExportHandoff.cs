@@ -31,7 +31,18 @@ public static class ExportHandoff
             if (ex is DamagedPreferencesException) damaged();
             return new(false, "Source comment was not added because saved preferences could not be read. " + ex.Message);
         }
-        return new(preferences.AddSourceExportComment);
+        if (!preferences.AddSourceExportComment) return new(false);
+        return new(true, Rewrites: await Task.Run(() => SourceCommentRewrites(plan.SourcePath, DateOnly.FromDateTime(DateTime.Now))));
+    }
+
+    /// <summary>
+    /// Whether adding the comment would rewrite the source. False only when its comment already names this
+    /// version and date. A file that cannot be read counts as a rewrite; the comment step reports the problem.
+    /// </summary>
+    public static bool SourceCommentRewrites(string sourcePath, DateOnly date)
+    {
+        try { return Mp4Comments.NeedsUpdate(sourcePath, AppVersion.Numeric, date); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException) { return true; }
     }
 
     /// <summary>
