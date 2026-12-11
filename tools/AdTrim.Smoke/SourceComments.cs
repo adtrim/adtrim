@@ -105,6 +105,29 @@ internal static partial class Program
                 "Successful export records structured version, UTC time and source identity in the sidecar");
             export.Close();
             Require(!vm.IsExportScreen && vm.IsFileLoaded, "Marked recording returns to its editor");
+
+            // A re-export the same day finds the comment current: setup lists the sidecar step, and the step saves
+            // the record without stopping the players or touching the recording.
+            string markedHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
+            var firstRecord = saved.Project.LastExport!;
+            window.Test.Export();
+            await WaitForExportSetupAsync(window);
+            export = (ExportView)((ContentControl)window.FindName("ExportHost")).Content;
+            setup = (ExportDialogViewModel)export.DataContext;
+            for (int i = 0; i < 250 && !setup.CanCheckHardware; i++) await Task.Delay(20);
+            Require(setup.PlannedSteps.Last() == ExportPartItem.RecordExportLabel, "Re-export setup lists the sidecar step for a current comment");
+            setup.SelectedAcceleration = ExportAccelerationOption.Software;
+            setup.OutputFolder = directory;
+            setup.OutputFilename = "comment-reexport.mp4";
+            Invoke(export, "OnExport", export, new RoutedEventArgs());
+            for (int i = 0; i < 3000 && export.IsExportInFlight; i++) await Task.Delay(20);
+            var reopen = typeof(MainWindow).GetField("_reopenPreviewsOnReturn", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            Require(setup.IsCompleted && !export.SourceCommentFailed && export.SourceCommentNote?.StartsWith("Source export comment was already current.") == true
+                && reopen.GetValue(window) is null, $"A current comment is only checked: the players keep running ({export.SourceCommentNote})");
+            Require(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source))) == markedHash, "A current comment leaves every source byte unchanged");
+            var resaved = new ProjectStore().Load(source, media).Project?.LastExport;
+            Require(resaved is not null && resaved.ExportedAtUtc > firstRecord.ExportedAtUtc, "The re-export still saves its own export record");
+            export.Close();
             string unmarkedSource = Path.Combine(directory, "unmarked-comment-source.mp4");
             File.Copy(original, unmarkedSource);
             string[] episodePaths = { "Zebra/Season 2/S02E10.mp4", "Alpha/Season 10/S10E01.mp4",

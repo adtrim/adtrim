@@ -41,6 +41,11 @@ public partial class MainWindow
             return failure;
         }
         if (!view.SourceComment.Add) return null;
+        // Export setup found the comment current. Checking it again is enough: stopping the players and moving
+        // caches only protect a rewrite. A comment that went stale since (past midnight) is rewritten as usual.
+        if (!view.SourceComment.Rewrites
+            && !await Task.Run(() => ExportHandoff.SourceCommentRewrites(plan.SourcePath, DateOnly.FromDateTime(DateTime.Now))))
+            return "Source export comment was already current.";
         view.SourceCommentFailed = true;
         if (_sourceFingerprint is null || _store is null) return "Source comment was not added: the project is unavailable.";
         bool busy = vm.IsBusy;
