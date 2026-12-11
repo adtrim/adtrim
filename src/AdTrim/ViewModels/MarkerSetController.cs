@@ -103,6 +103,27 @@ public sealed class MarkerSetController(MarkerSuggestionStore suggestions)
         return provisional with { BaselineId = provisional.ContentId() };
     }
 
+    /// <summary>
+    /// <paramref name="state"/> with every suggested break excluded: the segment from each labeled, confident
+    /// break start to the marker after it. Uncertain red markers are not breaks and stay as they are. The
+    /// baseline is the excluded set, so loading it does not count as an edit.
+    /// </summary>
+    public static MarkerSetState WithBreaksExcluded(MarkerSetState state)
+    {
+        if (state.Source != MarkerSetSource.AdTrim) return state;
+        var splits = state.Splits.OrderBy(s => s.TimeUs).ToList();
+        var exclusions = state.ExcludedSegmentIds.ToList();
+        for (int i = 0; i + 1 < splits.Count; i++)
+        {
+            if (splits[i].Confidence == Confidence.Low || splits[i].ChapterTitle is null) continue;
+            var id = $"segment-{splits[i].TimeUs}-{splits[i + 1].TimeUs}";
+            if (!exclusions.Contains(id)) exclusions.Add(id);
+        }
+        if (exclusions.Count == state.ExcludedSegmentIds.Count) return state;
+        var excluded = state with { ExcludedSegmentIds = exclusions, BaselineId = null };
+        return excluded with { BaselineId = excluded.ContentId() };
+    }
+
     /// <summary>The markers of a project saved for an earlier version of the recording.</summary>
     public static MarkerSetState FromEarlierProject(AdTrimProject earlier)
         => new(earlier.Splits, earlier.ExcludedSegmentIds, earlier.StartChapterTitle, earlier.MarkerSetSource,
@@ -130,18 +151,23 @@ public sealed class MarkerSetController(MarkerSuggestionStore suggestions)
     public static BannerInfo AnalysisFinished(MarkerSetState state, TimeSpan elapsed)
     {
         var (breaks, uncertain) = SuggestionCounts(state);
+        var found = $"Found {Plural(breaks, "ad break")} and {Plural(uncertain, "uncertain red marker")}.";
         return new BannerInfo(StatusKind.Success, $"Ad-break analysis finished in {ElapsedText(elapsed)}.",
-            $"Found {Plural(breaks, "ad break")} and {Plural(uncertain, "uncertain red marker")}. Nothing was excluded; "
-            + "review each break and exclude the ones you want removed.", Array.Empty<BannerAction>());
+            state.ExcludedSegmentIds.Count > 0
+                ? found + " The ad breaks are excluded; nothing is removed from the recording. Review each break and include any that are not ads."
+                : found + " Nothing was excluded; review each break and exclude the ones you want removed.",
+            Array.Empty<BannerAction>());
     }
 
     /// <summary>The status line after a marker set is loaded.</summary>
     public static string AppliedStatus(MarkerSetState state, string action)
     {
         var (breaks, uncertain) = SuggestionCounts(state);
-        return state.Source == MarkerSetSource.AdTrim
-            ? $"{Plural(breaks, "possible ad break")}, {Plural(uncertain, "uncertain red marker")}. All video remains included; review before excluding."
-            : action;
+        if (state.Source != MarkerSetSource.AdTrim) return action;
+        var found = $"{Plural(breaks, "possible ad break")}, {Plural(uncertain, "uncertain red marker")}.";
+        return state.ExcludedSegmentIds.Count > 0
+            ? found + " Ad breaks are excluded; review before exporting."
+            : found + " All video remains included; review before excluding.";
     }
 
     /// <summary>

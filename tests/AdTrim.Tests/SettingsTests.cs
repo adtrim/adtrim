@@ -23,6 +23,7 @@ public sealed class SettingsTests : IDisposable
         var old = JsonSerializer.Deserialize<UserPreferences>("{}")!;
         Assert.True(old.ShowRulerTicks);
         Assert.False(old.StartMuted);
+        Assert.True(old.ExcludeSuggestedBreaks);
         Assert.Null(old.ExportFolder);
         Assert.Equal("{title} [AdTrim]", old.ExportFilenameTemplate);
         // 2.1.35 and 2.1.36 saved a frame-accurate seek switch. Seeking is always exact now; the old value is ignored.
@@ -158,8 +159,10 @@ public sealed class SettingsTests : IDisposable
     {
         var opened = new UserPreferences { StartMuted = false, ExportFolder = "D:\\Exports" };
         var edited = opened with { ShowRulerTicks = false, ExportFolder = null };
-        var latest = opened with { StartMuted = true, Width = 1400 };
+        var latest = opened with { StartMuted = true, ExcludeSuggestedBreaks = false, Width = 1400 };
         var merged = AdTrim.Views.SettingsWindow.Merge(latest, opened, edited);
+        Assert.False(merged.ExcludeSuggestedBreaks);
+        Assert.False(AdTrim.Views.SettingsWindow.Merge(opened, opened, opened with { ExcludeSuggestedBreaks = false }).ExcludeSuggestedBreaks);
         Assert.False(merged.ShowRulerTicks);
         Assert.Null(merged.ExportFolder);
         Assert.True(merged.StartMuted);

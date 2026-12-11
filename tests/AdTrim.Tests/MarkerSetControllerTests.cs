@@ -7,7 +7,8 @@ using Xunit;
 namespace AdTrim.Tests;
 
 // AdTrim's suggestions must never exclude video on their own judgment except where the detector
-// says so, never stack markers on top of each other, and never replace edits without asking.
+// says so or the user's setting asks for it, never stack markers on top of each other, and never
+// replace edits without asking.
 public sealed class MarkerSetControllerTests
 {
     private const long Duration = 1_800_000_000;
@@ -100,6 +101,47 @@ public sealed class MarkerSetControllerTests
         var banner = MarkerSetController.AnalysisFinished(state, TimeSpan.FromSeconds(95));
         Assert.Equal("Ad-break analysis finished in 1 min 35 s.", banner.Title);
         Assert.StartsWith("Found 1 ad break and 0 uncertain red markers. Nothing was excluded;", banner.Body);
+    }
+
+    // The exclude-suggested-breaks setting removes confident breaks from the export only. An uncertain red
+    // marker is a guess about a single boundary, not a block, so excluding after it could drop program.
+    [Fact]
+    public void ExcludingSuggestionsCoversConfidentBreaksAndNeverUncertainMarkers()
+    {
+        var result = new CommercialDetectionResult([Break(600_000_000, 780_000_000), Break(1_200_000_000, 1_380_000_000)])
+        {
+            UncertainBreaks = [Break(1_000_000_000, 1_100_000_000, endpoints: Confidence.Low)],
+        };
+        var state = MarkerSetController.FromAnalysis(result, Duration);
+        var excluded = MarkerSetController.WithBreaksExcluded(state);
+        Assert.Equal(["segment-600000000-780000000", "segment-1200000000-1380000000"], excluded.ExcludedSegmentIds);
+        Assert.Equal(state.Splits, excluded.Splits);
+        // Loading the excluded set is not an edit, so switching sources later does not ask to discard it.
+        Assert.Equal(excluded.ContentId(), excluded.BaselineId);
+        Assert.NotEqual(state.BaselineId, excluded.BaselineId);
+        Assert.Same(excluded, MarkerSetController.WithBreaksExcluded(excluded));
+    }
+
+    [Fact]
+    public void ExcludingSuggestionsLeavesOtherMarkerSetsAlone()
+    {
+        var imported = MarkerSetController.FromAnalysis(new CommercialDetectionResult([Break(600_000_000, 780_000_000)]), Duration)
+            with { Source = MarkerSetSource.Imported };
+        Assert.Same(imported, MarkerSetController.WithBreaksExcluded(imported));
+        var empty = MarkerSetController.FromAnalysis(new CommercialDetectionResult([]), Duration);
+        Assert.Same(empty, MarkerSetController.WithBreaksExcluded(empty));
+    }
+
+    [Fact]
+    public void ExcludedSuggestionsSayTheyAreExcludedAndTheRecordingIsUntouched()
+    {
+        var state = MarkerSetController.WithBreaksExcluded(
+            MarkerSetController.FromAnalysis(new CommercialDetectionResult([Break(600_000_000, 780_000_000)]), Duration));
+        Assert.Equal("1 possible ad break, 0 uncertain red markers. Ad breaks are excluded; review before exporting.",
+            MarkerSetController.AppliedStatus(state, "Load"));
+        var banner = MarkerSetController.AnalysisFinished(state, TimeSpan.FromSeconds(95));
+        Assert.Equal("Found 1 ad break and 0 uncertain red markers. The ad breaks are excluded; nothing is removed from the recording. "
+            + "Review each break and include any that are not ads.", banner.Body);
     }
 
     // One analysis per window: a new run cancels the old one, and a finished old run cannot clear the new one.

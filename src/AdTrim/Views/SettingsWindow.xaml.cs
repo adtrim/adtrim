@@ -56,6 +56,7 @@ public partial class SettingsWindow : Window
             StartImported.IsChecked = p.NewFileMarkerSource == NewFileMarkerSource.Imported;
             StartAdTrim.IsChecked = p.NewFileMarkerSource == NewFileMarkerSource.AdTrim;
             StartNone.IsChecked = p.NewFileMarkerSource == NewFileMarkerSource.None;
+            ExcludeBreaksSwitch.IsChecked = p.ExcludeSuggestedBreaks;
             PartNameBox.Text = p.SectionNameTemplate;
             ShowPartNamePreview();
             ThumbnailsSwitch.IsChecked = p.ShowThumbnails;
@@ -83,6 +84,7 @@ public partial class SettingsWindow : Window
     {
         NewFileMarkerSource = StartAdTrim.IsChecked == true ? NewFileMarkerSource.AdTrim
             : StartNone.IsChecked == true ? NewFileMarkerSource.None : NewFileMarkerSource.Imported,
+        ExcludeSuggestedBreaks = ExcludeBreaksSwitch.IsChecked == true,
         SectionNameTemplate = PartNameBox.Text.Trim(),
         ShowThumbnails = ThumbnailsSwitch.IsChecked == true,
         ShowWaveform = WaveformSwitch.IsChecked == true,
@@ -106,6 +108,7 @@ public partial class SettingsWindow : Window
         return latest with
         {
             NewFileMarkerSource = Pick(edited.NewFileMarkerSource, opened.NewFileMarkerSource, latest.NewFileMarkerSource),
+            ExcludeSuggestedBreaks = Pick(edited.ExcludeSuggestedBreaks, opened.ExcludeSuggestedBreaks, latest.ExcludeSuggestedBreaks),
             SectionNameTemplate = Pick(edited.SectionNameTemplate, opened.SectionNameTemplate, latest.SectionNameTemplate),
             ShowThumbnails = Pick(edited.ShowThumbnails, opened.ShowThumbnails, latest.ShowThumbnails),
             ShowWaveform = Pick(edited.ShowWaveform, opened.ShowWaveform, latest.ShowWaveform),

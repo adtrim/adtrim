@@ -293,6 +293,24 @@ internal static partial class Program
                     "Marker-set button names AdTrim suggested markers once they are applied: " + ButtonText(markersButton));
                 vm.CommandStack.Undo();
                 Require(vm.CurrentMarkerSetId() == beforeAnalysis.ContentId(), "Undo restores the complete previous edit after analysis");
+                // A suggested break loads excluded by default and as an unedited set; turning the setting off
+                // reaches this open window and loads the same suggestion included.
+                var oneBreak = MarkerSetController.FromAnalysis(new CommercialDetectionResult(
+                    [new CommercialBreakProposal(vm.DurationUs / 3, 2 * vm.DurationUs / 3, Confidence.High, false, "smoke", Confidence.High)]),
+                    vm.DurationUs);
+                Require(window.Test.Preferences.ExcludeSuggestedBreaks, "Automatically exclude suggested ad breaks is on by default");
+                window.Test.ApplyMarkerSet(vm, oneBreak, "Analyze ad breaks", false);
+                Require(vm.Segments.Count == 3 && !vm.Segments[0].IsExcluded && vm.Segments[1].IsExcluded && !vm.Segments[2].IsExcluded
+                    && !vm.IsTimelineEdited && vm.StatusOverride?.Contains("Ad breaks are excluded") == true,
+                    "Suggested breaks load excluded, unedited, and the status says so: " + vm.StatusOverride);
+                vm.CommandStack.Undo();
+                await window.Test.ChangeSettingsAsync(p => p with { ExcludeSuggestedBreaks = false });
+                window.Test.ApplyMarkerSet(vm, oneBreak, "Analyze ad breaks", false);
+                Require(vm.Segments.Count == 3 && vm.Segments.All(segment => !segment.IsExcluded) && !vm.IsTimelineEdited,
+                    "With the setting off, suggested breaks load included");
+                vm.CommandStack.Undo();
+                await window.Test.ChangeSettingsAsync(p => p with { ExcludeSuggestedBreaks = true });
+                Require(vm.CurrentMarkerSetId() == beforeAnalysis.ContentId(), "Undo restores the edit after loading suggested breaks");
                 vm.IsExportScreen = true;
                 window.UpdateLayout();
                 Require(!suggestionsMenu.IsEnabled && !((MenuItem)window.FindName("UseOriginalImportedMarkersMenuItem")).IsEnabled

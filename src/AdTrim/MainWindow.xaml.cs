@@ -914,7 +914,8 @@ public partial class MainWindow : Window, IPlaybackScreen
             if (linked.IsCancellationRequested || vm.SourcePath != sourceAtStart || vm.SourceFingerprint != fingerprint) return null;
             var state = MarkerSetController.FromAnalysis(result, _media.DurationUs);
             vm.HasAdTrimAnalysis = true;
-            vm.Banner = MarkerSetController.AnalysisFinished(state, total.Elapsed);
+            vm.Banner = MarkerSetController.AnalysisFinished(
+                _prefs.Current.ExcludeSuggestedBreaks ? MarkerSetController.WithBreaksExcluded(state) : state, total.Elapsed);
             try { _markers.Suggestions.Save(key, state); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { vm.Banner = new BannerInfo(StatusKind.Warning, "Suggestions could not be cached.", ex.Message, Array.Empty<BannerAction>()); }
@@ -952,6 +953,8 @@ public partial class MainWindow : Window, IPlaybackScreen
     private void ApplyMarkerSet(MainViewModel vm, MarkerSetState state, string action, bool confirm)
     {
         if (confirm && !ConfirmDiscardEdits(vm, state.Source)) return;
+        // Applied on load, not cached, so the setting also covers suggestions analyzed before it changed.
+        if (_prefs.Current.ExcludeSuggestedBreaks) state = MarkerSetController.WithBreaksExcluded(state);
         if (vm.IsCollapsed) SetCollapsed(vm, false);
         vm.CommandStack.Execute(new ReplaceMarkerSetCommand(vm, state, action));
         vm.StatusOverride = MarkerSetController.AppliedStatus(state, action);

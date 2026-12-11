@@ -2,7 +2,7 @@
 
 A Windows desktop editor for trimming commercials out of recorded TV - designed for the kind of MPEG-2 + AC3 broadcast captures that come out of Plex DVR, NextPVR, MythTV, and similar over-the-air recording stacks.
 
-AdTrim is a *manual* editor: you mark the cut points, review transitions, and export. **Analyze ad breaks** can suggest where the breaks are, but its suggestions are experimental markers for you to review; it never excludes anything on its own. It's the tool you reach for when you want frame-accurate control over the output, or when an automatic tool got it 95% right and you want to clean up the last 5%.
+AdTrim is a *manual* editor: you mark the cut points, review transitions, and export. **Analyze ad breaks** can suggest where the breaks are, but its suggestions are experimental markers for you to review. By default each suggested break starts out excluded (**Edit > Settings > Editing**); exclusion only changes what is exported, never the recording itself. It's the tool you reach for when you want frame-accurate control over the output, or when an automatic tool got it 95% right and you want to clean up the last 5%.
 
 > **Status:** usable but rough. Built primarily for one person's workflow (mine). Released publicly because others may find it useful.
 
@@ -49,7 +49,7 @@ Export temporary files are tracked and removed after success, failure, or cancel
 
 ## What it doesn't do
 
-- No automatic cutting. Ad break suggestions only add markers, can miss or misplace breaks, and remain included until you exclude them. Chapters from a separate tool like [Comskip](https://www.kaashoek.com/comskip/) can also be imported as starting points.
+- No automatic cutting. Ad break suggestions only add markers and exclusions, and can miss or misplace breaks. Turn off **Automatically exclude suggested ad breaks** in **Edit > Settings > Editing** to keep them included until you exclude them. Chapters from a separate tool like [Comskip](https://www.kaashoek.com/comskip/) can also be imported as starting points.
 - No batch mode. One file at a time.
 - No frame-accurate audio cuts. Audio is stream-copied (AC3), which is packet-accurate, so cut boundaries can slip by up to ~32 ms. This is fine for commercial-trimming; not appropriate for music-video editing.
 - No `.mkv` or other containers. MP4 and single-program TS only.

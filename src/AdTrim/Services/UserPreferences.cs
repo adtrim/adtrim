@@ -22,6 +22,8 @@ public sealed record UserPreferences
     public string ExportAcceleration { get; init; } = "automatic";
     public bool AddSourceExportComment { get; init; } = true;
     public NewFileMarkerSource NewFileMarkerSource { get; init; } = NewFileMarkerSource.Imported;
+    /// <summary>Suggested ad breaks load as excluded segments. Settings files without it get the default.</summary>
+    public bool ExcludeSuggestedBreaks { get; init; } = true;
     /// <summary>Name of segments the user has not named, with {n} for the number.</summary>
     public string SectionNameTemplate { get; init; } = SectionNames.DefaultTemplate;
     public bool ShowRulerTicks { get; init; } = true;
@@ -128,6 +130,7 @@ public sealed record UserPreferences
                 ExportAcceleration = ExportAcceleration != previous.ExportAcceleration ? ExportAcceleration : latest.ExportAcceleration,
                 AddSourceExportComment = AddSourceExportComment != previous.AddSourceExportComment ? AddSourceExportComment : latest.AddSourceExportComment,
                 NewFileMarkerSource = saveMarkerSource || NewFileMarkerSource != previous.NewFileMarkerSource ? NewFileMarkerSource : latest.NewFileMarkerSource,
+                ExcludeSuggestedBreaks = ExcludeSuggestedBreaks != previous.ExcludeSuggestedBreaks ? ExcludeSuggestedBreaks : latest.ExcludeSuggestedBreaks,
                 SectionNameTemplate = SectionNameTemplate != previous.SectionNameTemplate ? SectionNameTemplate : latest.SectionNameTemplate,
                 ShowRulerTicks = ShowRulerTicks != previous.ShowRulerTicks ? ShowRulerTicks : latest.ShowRulerTicks,
                 StartMuted = StartMuted != previous.StartMuted ? StartMuted : latest.StartMuted,
@@ -159,6 +162,7 @@ public sealed record UserPreferences
         ExportFormat = source.ExportFormat, DeleteSidecarAfterExport = source.DeleteSidecarAfterExport,
         ExportAcceleration = source.ExportAcceleration, AddSourceExportComment = source.AddSourceExportComment,
         NewFileMarkerSource = source.NewFileMarkerSource, SectionNameTemplate = source.SectionNameTemplate,
+        ExcludeSuggestedBreaks = source.ExcludeSuggestedBreaks,
         ExportFolder = source.ExportFolder, ExportFilenameTemplate = source.ExportFilenameTemplate,
     };
 

@@ -210,6 +210,10 @@
                       </StackPanel>
                     </StackPanel>
                   </Border>
+                  <Border Style="{StaticResource Row}"><DockPanel>
+                    <CheckBox x:Name="ExcludeBreaksSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Automatically exclude suggested ad breaks"/>
+                    <StackPanel><TextBlock Text="Automatically exclude suggested ad breaks" Style="{StaticResource Name}"/><TextBlock Text="When AdTrim analyzes ad breaks, each suggested break starts out excluded. Uncertain red markers are left alone. Nothing is removed from the recording; include a break again with X." Style="{StaticResource Desc}"/></StackPanel>
+                  </DockPanel></Border>
                   <Border Style="{StaticResource Row}" BorderThickness="0">
                     <StackPanel>
                       <TextBlock Text="Name for parts you have not named" Style="{StaticResource Name}"/>

@@ -106,6 +106,7 @@ internal static partial class Program
                 "An unusable part name keeps Settings open on its pane and saves nothing");
             partName.Text = "Chapter {n}";
             SetSwitch(settings, "RulerSwitch", false);
+            SetSwitch(settings, "ExcludeBreaksSwitch", false);
             var filename = (TextBox)settings.FindName("FilenameBox");
             filename.Text = "no title";
             Click(settings, "SaveButton");
@@ -123,7 +124,7 @@ internal static partial class Program
             for (int i = 0; i < 100 && settings.IsVisible; i++) await Task.Delay(20);
             var saved = await UserPreferences.ReadAsync();
             Require(!settings.IsVisible && settings.Saved && saved.SectionNameTemplate == "Chapter {n}" && !saved.ShowRulerTicks
-                && saved.ExportFilenameTemplate == "{title} [AdTrim {version}]" && saved.StartMuted,
+                && saved.ExportFilenameTemplate == "{title} [AdTrim {version}]" && saved.StartMuted && !saved.ExcludeSuggestedBreaks,
                 "Save writes the changes from every pane together and keeps another window's change");
             Require(vm.SectionNameTemplate == "Chapter {n}" && !vm.ShowRulerTicks, "Saved settings show in the open window at once");
         }
@@ -137,7 +138,7 @@ internal static partial class Program
             Click(settings, "SaveButton");
             for (int i = 0; i < 100 && settings.IsVisible; i++) await Task.Delay(20);
             var reset = await UserPreferences.ReadAsync();
-            Require(!settings.IsVisible && reset.SectionNameTemplate == SectionNames.DefaultTemplate && reset.ShowRulerTicks && !reset.StartMuted
+            Require(!settings.IsVisible && reset.SectionNameTemplate == SectionNames.DefaultTemplate && reset.ShowRulerTicks && !reset.StartMuted && reset.ExcludeSuggestedBreaks
                 && reset.ExportFilenameTemplate == ExportNaming.DefaultTemplate && vm.ShowRulerTicks,
                 "Restore defaults and Save returns every setting to its default");
         }

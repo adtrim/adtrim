@@ -3,7 +3,7 @@
 Use **Markers** above the timeline, or **Tools > Ad break detection**:
 
 - **Revert to original imported markers** restores the recording's chapter markers and names. Imported chapter names never automatically exclude video.
-- **AdTrim suggested markers > Analyze ad breaks** analyzes the recording. Once it has been analyzed, the item reads **Analyze ad breaks again** and runs a fresh analysis. Suggestions are experimental and remain included. Review them before excluding anything.
+- **AdTrim suggested markers > Analyze ad breaks** analyzes the recording. Once it has been analyzed, the item reads **Analyze ad breaks again** and runs a fresh analysis. Suggestions are experimental. Each suggested break starts out excluded unless **Automatically exclude suggested ad breaks** is off in **Edit > Settings > Editing**; uncertain red markers are never excluded. Review them before exporting; **X** includes a break again.
 - **AdTrim suggested markers > Revert to original AdTrim suggested markers** reloads the cached analysis. It is available once the recording has been analyzed.
 - **Delete all markings** removes internal splits, names, and exclusions. All video is included. It is also in the **Edit** menu.
 
@@ -13,7 +13,7 @@ Switching sources asks before discarding edits. Undo restores the previous edit 
 
 ## Detection limits
 
-The detector uses black transitions, audio silence, repeated short units, and nearby editing rates. These patterns also occur within programs. The detector has not demonstrated replacement-level accuracy and does not automatically exclude its proposals. It can miss entire commercial breaks, including breaks without the expected transition patterns.
+The detector uses black transitions, audio silence, repeated short units, and nearby editing rates. These patterns also occur within programs. The detector has not demonstrated replacement-level accuracy. Its proposals are excluded only by the **Automatically exclude suggested ad breaks** setting, which is on by default, so review every break before exporting. It can miss entire commercial breaks, including breaks without the expected transition patterns.
 
 Proposed timestamps are checked against actual nearby frame timestamps. That establishes that a frame exists, not that it is the correct program/commercial boundary. It does not recognize title cards, logos, credits, neighboring shows, or sketch names. Generic split refinement remains a separate heuristic; it does not identify the last frame containing a network logo.
 
