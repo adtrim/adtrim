@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
-  "summary": "All settings are now in one window, under Edit > Settings. Export setup lists every part of the export and shows each step's progress. Unnamed kept parts are numbered in order. Uninstall can also remove AdTrim's settings and caches. Fixes for saving, export cleanup, updates, seeking and windows on monitors with different scaling.",
+  "version": "2.3.0",
+  "summary": "Drag on the timeline to scrub the preview; both panes follow, and letting go lands on the exact frame. Suggested ad breaks now start out excluded, which never changes the recording; turn this off under Edit > Settings > Editing.",
   "advisories": []
 }
