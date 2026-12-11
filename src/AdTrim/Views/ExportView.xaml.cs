@@ -42,21 +42,29 @@ public partial class ExportView : System.Windows.Controls.UserControl, IDisposab
     public ExportView()
     {
         InitializeComponent();
-        Loaded += async (_, _) => await LoadOptionsAsync();
-        KeyDown += (_, e) =>
+        Loaded += async (_, _) =>
         {
-            // Enter on the setup screen exports, as the Export button does. A focused button or an open list
-            // handles its own Enter first, and nothing restarts a finished export.
-            if (e.Key == System.Windows.Input.Key.Enter && _vm is { IsConfiguring: true, ShowEvaluation: false } && !IsExportInFlight)
-            {
-                e.Handled = true;
-                OnExport(this, new RoutedEventArgs());
-                return;
-            }
-            if (e.Key != System.Windows.Input.Key.Escape || IsExportInFlight) return;
-            Close();
-            e.Handled = true;
+            // Asking for focus before the view is on screen fails, which left keys with the hidden editor.
+            if (!IsKeyboardFocusWithin) Focus();
+            await LoadOptionsAsync();
         };
+        KeyDown += (_, e) => HandleKey(e);
+    }
+
+    /// <summary>Enter exports and Esc goes back. Also given keys pressed while focus is outside this view.</summary>
+    public void HandleKey(System.Windows.Input.KeyEventArgs e)
+    {
+        // Enter on the setup screen exports, as the Export button does. A focused button or an open list
+        // handles its own Enter first, and nothing restarts a finished export.
+        if (e.Key == System.Windows.Input.Key.Enter && _vm is { IsConfiguring: true, ShowEvaluation: false } && !IsExportInFlight)
+        {
+            e.Handled = true;
+            OnExport(this, new RoutedEventArgs());
+            return;
+        }
+        if (e.Key != System.Windows.Input.Key.Escape || IsExportInFlight) return;
+        Close();
+        e.Handled = true;
     }
 
     public void Close()

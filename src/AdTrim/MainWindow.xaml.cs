@@ -103,6 +103,11 @@ public partial class MainWindow : Window, IPlaybackScreen
             vm.Banner = new BannerInfo(StatusKind.Warning, "Preview unavailable.", message, Array.Empty<BannerAction>());
         }));
         PreviewKeyDown += OnPreviewKeyDown;
+        // With the editor hidden, focus can be left on nothing in the export screen; its keys still apply.
+        KeyDown += (_, e) =>
+        {
+            if (!e.Handled && _activeExportDialog is { IsKeyboardFocusWithin: false } export) export.HandleKey(e);
+        };
         _askDiscardEdits = (text, title) => MessageBox.Show(this, text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning,
             MessageBoxResult.Cancel, MessageBoxOptions.None) == MessageBoxResult.OK;
         // PreviewMouseWheel tunnels down before children handle the event -

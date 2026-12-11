@@ -644,14 +644,14 @@ internal static partial class Program
                 folderVm.SelectedAcceleration = ExportAccelerationOption.Software;
                 folderVm.OutputFolder = directory;
                 folderVm.OutputFilename = "page-export.mp4";
-                // Enter in the filename box exports, as the Export button does.
-                var filenameBox = (TextBox)folderDialog.FindName("OutputFilenameInput");
-                filenameBox.Focus();
+                // Enter exports as the Export button does, even with focus on nothing in the export screen,
+                // as it was when the screen asked for focus before it was shown.
+                System.Windows.Input.Keyboard.ClearFocus();
                 var enter = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
-                    PresentationSource.FromVisual(filenameBox), 0, System.Windows.Input.Key.Enter)
+                    PresentationSource.FromVisual(window), 0, System.Windows.Input.Key.Enter)
                     { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
-                filenameBox.RaiseEvent(enter);
-                Require(folderDialog.IsExportInFlight && folderDialog.ExportTask is not null, "Enter on the setup screen starts an export inside the recording window");
+                window.RaiseEvent(enter);
+                Require(folderDialog.IsExportInFlight && folderDialog.ExportTask is not null, "Enter on the setup screen starts an export inside the recording window, wherever focus is");
                 folderDialog.Close();
                 Require(vm.IsExportScreen, "A running export cannot be detached from its recording window");
                 window.UpdateLayout();
