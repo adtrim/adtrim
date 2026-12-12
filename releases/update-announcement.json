@@ -1,13 +1,13 @@
 {
   "version": "2.3.10",
-  "summary": "Security update: opening a deliberately crafted video could corrupt memory through bugs in the bundled FFmpeg. This version also fixes a crash while the preview was loading and makes export progress more accurate.",
+  "summary": "Security update: opening a maliciously crafted video could corrupt memory through bugs in the bundled FFmpeg. This version also fixes a crash while the preview was loading and makes export progress more accurate.",
   "advisories": [
     {
       "id": "ADTRIM-2026-001",
       "affectedFrom": "1.1.0",
       "fixedIn": "2.3.10",
       "importance": "security",
-      "summary": "Opening a deliberately crafted video could corrupt memory and crash AdTrim or possibly run code, through MPEG-2 and HEVC decoding bugs in the bundled FFmpeg (CVE-2026-145314, CVE-2026-125239). Fixed by updating FFmpeg to 9.0.3."
+      "summary": "Opening a maliciously crafted video could corrupt memory and crash AdTrim or possibly run code, through MPEG-2 and HEVC decoding bugs in the bundled FFmpeg (CVE-2026-145314, CVE-2026-125239). Fixed by updating FFmpeg to 9.0.3."
     }
   ]
 }
