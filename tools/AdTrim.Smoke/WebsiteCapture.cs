@@ -12,6 +12,15 @@ using AdTrim.ViewModels;
 
 internal static partial class Program
 {
+    /// <summary>Gives a row the encoding time the replayed export would have measured.</summary>
+    private static void SetPartTime(ExportPartItem part, double seconds)
+    {
+        var timer = (System.Diagnostics.Stopwatch)typeof(ExportPartItem).GetField("_partTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(part)!;
+        timer.Reset();
+        typeof(System.Diagnostics.Stopwatch).GetField("_elapsed", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(timer, (long)(seconds * System.Diagnostics.Stopwatch.Frequency));
+    }
+
     /// <param name="recordingFolder">Optional existing folder for the disposable copy. The title bar shows the
     /// recording's full path, so screenshots should use a plain folder rather than this tool's output directory.</param>
     private static int CaptureWebsite(string original, string output, string? recordingFolder = null)
@@ -85,12 +94,29 @@ internal static partial class Program
                 exportVm.SelectedFormat = ExportFormat.Mp4;
                 var plan = new ExportPlan(source, Path.Combine(exportVm.OutputFolder, exportVm.OutputFilename), media.DurationUs,
                     1, vm.Segments.Where(s => s.State != SegmentState.Excluded).Select((s, i) => new ExportSegment(i + 1, s.StartUs, s.EndUs, s.Label ?? $"Part {i + 1}")).ToArray(), vm.FrameRate);
+                // Replay a steady 42-second export up to the middle of part 3, so each finished part shows its own time and ring.
+                var clock = TimeSpan.Zero;
+                exportVm.Clock = () => clock;
                 exportVm.BeginExport(plan, AfterExportStep.SourceComment);
-                exportVm.UpdateProgress(new(ExportPhase.EncodingSegment, 3, plan.KeptSegments.Count, 0.5, 0.42,
-                    "Encoding part 3/4", "Software"));
                 ((System.Windows.Threading.DispatcherTimer?)typeof(ExportDialogViewModel).GetField("_tickTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(exportVm))?.Stop();
+                long outputUs = plan.KeptSegments.Sum(s => s.EndUs - s.StartUs);
+                long shownUs = plan.KeptSegments.Take(2).Sum(s => s.EndUs - s.StartUs) + (plan.KeptSegments[2].EndUs - plan.KeptSegments[2].StartUs) / 2;
+                void Encode(int part, double partDone)
+                {
+                    long doneUs = plan.KeptSegments.Take(part - 1).Sum(s => s.EndUs - s.StartUs)
+                        + (long)((plan.KeptSegments[part - 1].EndUs - plan.KeptSegments[part - 1].StartUs) * partDone);
+                    clock = TimeSpan.FromSeconds(42.0 * doneUs / shownUs);
+                    exportVm.UpdateProgress(new(ExportPhase.EncodingSegment, part, plan.KeptSegments.Count, partDone,
+                        doneUs / (double)outputUs * ExportService.EncodingShare, $"Encoding part {part}/{plan.KeptSegments.Count}", "Software"));
+                }
+                foreach (var (part, done) in new[] { (1, 0.0), (1, 1.0), (2, 0.0), (2, 1.0), (3, 0.0), (3, 0.5) })
+                {
+                    Encode(part, done);
+                    if (done > 0) SetPartTime(exportVm.Parts.Single(p => p.Index == part), 42.0 * (plan.KeptSegments[part - 1].EndUs - plan.KeptSegments[part - 1].StartUs) * done / shownUs);
+                }
+                double ring = exportVm.ProgressPercent;
                 typeof(ExportDialogViewModel).GetProperty("ElapsedFormatted")!.SetValue(exportVm, "00:42");
-                typeof(ExportDialogViewModel).GetProperty("RemainingFormatted")!.SetValue(exportVm, "~00:58 remaining");
+                typeof(ExportDialogViewModel).GetProperty("RemainingFormatted")!.SetValue(exportVm, $"~{TimeSpan.FromSeconds(42 * (1 - ring) / ring):mm\\:ss} remaining");
                 Capture(window, Path.Combine(output, "walkthrough-export.png"));
                 exportVm.MarkCancelled();
                 view.Close();
