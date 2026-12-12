@@ -6,6 +6,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
+    <!-- Declared here, not only in publish.cmd, so the package lock file covers what publishing restores. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <PublishSingleFile>true</PublishSingleFile>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>

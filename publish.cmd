@@ -77,7 +77,8 @@ dotnet publish "%PROJECT%" ^
   --self-contained ^
   -p:PublishSingleFile=true ^
   -p:IncludeNativeLibrariesForSelfExtract=true ^
-  -p:PublishReadyToRun=true
+  -p:PublishReadyToRun=true ^
+  -p:RestoreLockedMode=true
 
 if errorlevel 1 goto :publish_failed
 

@@ -111,6 +111,10 @@ From the repo root:
 - **Gate fails: "last security-reviewed ... days ago"** - the version gate nags for a security re-review every ~90 days, so an old checkout *will* hit this. Re-check the advisories the message links, then set `ReviewedDate` in [check-ffmpeg-version.ps1](check-ffmpeg-version.ps1) to today after following the native rebuild process if an update is needed.
 - **`publish folder not found`** - run `.\publish.cmd` before `.\installer.cmd`.
 
+### Packages
+
+`packages.lock.json` in each project records every NuGet package, including indirect ones, with its content hash. GitHub builds and `publish.cmd` restore in locked mode and fail if anything differs. To change a package on purpose, edit the project, run `dotnet restore AdTrim.sln` and `dotnet restore tools/AdTrim.Smoke`, and review the lock file changes in the same commit. Wait about a week before taking a routine package update, so a bad release has time to be found and withdrawn. Take security fixes right away.
+
 ### Validation
 
 ```pwsh

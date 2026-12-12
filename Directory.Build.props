@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Records every package, including indirect ones, with its content hash in packages.lock.json.
+         CI and publish.cmd restore in locked mode, so a package cannot change unnoticed. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>
