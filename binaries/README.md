@@ -26,6 +26,12 @@ The v2.3.10 media source package retains a targeted mpv patch for precise TS see
 
 The native input revisions and hashes are in `tools/native/sources.lock.json`. The output hashes and matching source archive are recorded in `native-build.json`. Required notices are in `installer/licenses/`, copied beside the application. FFmpeg and the combined libmpv build are distributed under GPLv3 with matching source access.
 
+## Security checks
+
+`tools/check-security.ps1` compares the exact FFmpeg, mpv, media library, .NET runtime and NuGet versions with published security fixes. It runs daily on GitHub, where a new finding fails the [Security check](https://github.com/adtrim/adtrim/actions/workflows/security-check.yml) workflow, and again in `installer.cmd`, which stops on an open finding. It needs internet access and Git.
+
+Resolve a finding by updating the component. If it cannot affect AdTrim, add its ID and the reason to `tools/security-reviewed.json` instead. Each entry in `sources.lock.json` needs its full commit and commit date for this check.
+
 ## Updating
 
 1. Check [FFmpeg security advisories](https://ffmpeg.org/security.html) and [mpv advisories](https://github.com/mpv-player/mpv/security/advisories). Review both export and playback: updating the standalone executable alone does not update FFmpeg inside libmpv.

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "CVE-2026-50811",
+    "reason": "freetype: needs FT_Get_Var_Design_Coordinates, which mpv, libass and HarfBuzz never call."
+  },
+  {
+    "id": "CVE-2026-95512",
+    "reason": "freetype: needs a crafted font. AdTrim has no font input: MP4 and TS recordings carry no font files, so only fonts installed in Windows are read."
+  },
+  {
+    "id": "CVE-2026-113679",
+    "reason": "harfbuzz: only in the experimental WebAssembly shaper, which the build leaves disabled."
+  },
+  {
+    "id": "CVE-2026-113680",
+    "reason": "harfbuzz: only in the experimental WebAssembly shaper, which the build leaves disabled."
+  },
+  {
+    "id": "GHSA-r62p-jr5f-3mjm",
+    "reason": "harfbuzz: only in the font subsetter, which mpv and libass do not use."
+  },
+  {
+    "id": "OSV-2023-1164",
+    "reason": "lcms2: only when writing PostScript color resources, which mpv and libplacebo do not do."
+  },
+  {
+    "id": "OSV-2024-267",
+    "reason": "lcms2: only in the IT8 measurement file parser, which mpv and libplacebo do not use."
+  },
+  {
+    "id": "OSV-2024-655",
+    "reason": "lcms2: needs a caller that picks unusual pixel formats; libplacebo uses fixed formats."
+  },
+  {
+    "id": "CVE-2026-123095",
+    "reason": "mpv: only in the ytdl_hook script. The build has no Lua or JavaScript, and AdTrim opens local files only."
+  },
+  {
+    "id": "OSV-2026-1069",
+    "reason": "shaderc: needs crafted shader source. Shaders come only from mpv and libplacebo, never from a recording."
+  },
+  {
+    "id": "OSV-2026-1137",
+    "reason": "shaderc: needs crafted shader source. Shaders come only from mpv and libplacebo, never from a recording."
+  },
+  {
+    "id": "GHSA-7557-j49j-3x26",
+    "reason": "spirv-tools: needs crafted SPIR-V. Shaders come only from mpv and libplacebo, never from a recording."
+  },
+  {
+    "id": "OSV-2025-447",
+    "reason": "spirv-tools: only when printing SPIR-V as text from crafted input, which playback does not do."
+  },
+  {
+    "id": "CVE-2026-85091",
+    "reason": "zlib: only in the gz file-writing functions, which FFmpeg, mpv and the other libraries do not call."
+  }
+]

@@ -66,6 +66,10 @@ echo.
 
 REM cd into the repo root so relative paths inside installer.nsi resolve.
 cd /d "%~dp0"
+REM An installer is what people receive, so it must not carry components with open security findings.
+echo Checking for security fixes to the shipped components...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\check-security.ps1"
+if errorlevel 1 goto :security
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\prepare-installer.ps1"
 if errorlevel 1 goto :failed
 "%MAKENSIS%" /DAPPVERSION=!APPVERSION! "%NSI%"
@@ -96,6 +100,12 @@ exit /b 1
 :missing_publish
 echo ERROR: publish folder not found at "%PUBLISH%"
 echo Run publish.cmd first.
+exit /b 1
+
+:security
+echo.
+echo ERROR: the security check did not pass. Update the component, or record why a finding
+echo does not affect AdTrim in tools\security-reviewed.json. See binaries\README.md.
 exit /b 1
 
 :failed
