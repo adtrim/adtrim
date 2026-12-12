@@ -6,16 +6,16 @@ has a stable place for dependency license notices.
 
 Included components:
 
-- FFmpeg and ffprobe 9.0.2, AdTrim source build (GPLv3).
-  FFmpeg revision: 946fcce07b. License: LICENSE.FFmpeg.txt.
-- libmpv, mpv revision 3186d369f9, linked with FFmpeg 9.0.2 (GPLv3 combined build).
+- FFmpeg and ffprobe 9.0.3, AdTrim source build (GPLv3).
+  FFmpeg revision: 76c070aa05. License: LICENSE.FFmpeg.txt.
+- libmpv, mpv revision 3186d369f9, linked with FFmpeg 9.0.3 (GPLv3 combined build).
   Upstream mpv license: LICENSE.libmpv.txt; GPLv3: LICENSE.FFmpeg.txt.
 - Native dependencies, headers and shader build inputs:
   See native/COMPONENTS.txt and the accompanying per-component notices.
-  Matching source archive: Media-Sources-AdTrim-v2.0.13.tar.gz
-  Download: https://github.com/adtrim/adtrim/releases/download/v2.1.0/Media-Sources-AdTrim-v2.0.13.tar.gz
+  Matching source archive: Media-Sources-AdTrim-v2.3.10.tar.gz
+  Download: https://github.com/adtrim/adtrim/releases/download/v2.3.10/Media-Sources-AdTrim-v2.3.10.tar.gz
   The archive includes source snapshots, hashes and build instructions.
-- Microsoft .NET 10.0.12.
+- Microsoft .NET 10.0.16.
   License: LICENSE.dotnet.txt; dependencies: ThirdPartyNotices.dotnet.txt.
   Source: https://github.com/dotnet/dotnet
 - CommunityToolkit.Mvvm 8.4.2 (MIT).

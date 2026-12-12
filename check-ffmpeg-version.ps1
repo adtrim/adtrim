@@ -19,8 +19,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$FfmpegDir,
-    [string]$MinVersion = '9.0.2',
-    [string]$ReviewedDate = '2026-10-03',
+    [string]$MinVersion = '9.0.3',
+    [string]$ReviewedDate = '2026-12-12',
     [int]$MaxAgeDays = 90
 )
 

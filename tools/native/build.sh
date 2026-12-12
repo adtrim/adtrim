@@ -97,7 +97,8 @@ build_spirv_cross() {
  cp "$PREFIX/lib/pkgconfig/spirv-cross-c.pc" "$PREFIX/lib/pkgconfig/spirv-cross-c-shared.pc"
 }
 build_ffmpeg() {
- mkdir -p build/ffmpeg
+ # FFmpeg 9.0.3 generates a file here without creating the folder first, which a parallel build can hit.
+ mkdir -p build/ffmpeg/libswscale/x86
  (cd build/ffmpeg; "$ROOT/src/ffmpeg/configure" --prefix="$PREFIX" --arch=x86_64 --target-os=mingw32 --cross-prefix=x86_64-w64-mingw32- --cc="$CC" --cxx="$CXX" --enable-cross-compile --pkg-config=pkg-config --pkg-config-flags=--static --enable-gpl --enable-version3 --disable-shared --enable-static --disable-autodetect --enable-libx264 --enable-libdav1d --enable-libvpl --enable-amf --enable-nvenc --enable-nvdec --enable-ffnvcodec --enable-d3d11va --enable-dxva2 --enable-schannel --enable-zlib --disable-doc --disable-ffplay --extra-cflags="-I$PREFIX/include -D_WIN32_WINNT=0x0A00" --extra-ldflags="-L$PREFIX/lib -static -static-libgcc -static-libstdc++" --extra-libs=-lstdc++; make -j6; make install)
 }
 build_mpv() {

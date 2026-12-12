@@ -1,5 +1,5 @@
-FFmpeg and ffprobe 9.0.2
-FFmpeg source revision: 946fcce07b
+FFmpeg and ffprobe 9.0.3
+FFmpeg source revision: 76c070aa05
 
 Built for Windows x64 with GPLv3 enabled. Includes software libx264,
 NVIDIA NVENC, Intel QSV and AMD AMF encoders. Both executables and libmpv
@@ -8,7 +8,7 @@ use the same retained FFmpeg source revision.
 The complete configuration is in build.sh inside the matching media-source
 archive. All source inputs and their hashes are recorded in sources.lock.json.
 
-Source package: Media-Sources-AdTrim-v2.0.13.tar.gz
-https://github.com/adtrim/adtrim/releases/download/v2.1.0/Media-Sources-AdTrim-v2.0.13.tar.gz
+Source package: Media-Sources-AdTrim-v2.3.10.tar.gz
+https://github.com/adtrim/adtrim/releases/download/v2.3.10/Media-Sources-AdTrim-v2.3.10.tar.gz
 
 See native/COMPONENTS.txt for dependency sources and notices.

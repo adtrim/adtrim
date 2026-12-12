@@ -46,7 +46,7 @@ x264
 https://code.videolan.org/videolan/x264/-/archive/0480cb0/x264-0480cb0.tar.gz
 
 ffmpeg
-https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/946fcce07b
+https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/76c070aa05
 
 mpv
 https://codeload.github.com/mpv-player/mpv/tar.gz/3186d369f9

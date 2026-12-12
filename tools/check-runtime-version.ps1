@@ -9,7 +9,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Project,
-    [string]$ReviewedDate = '2026-11-11',
+    [string]$ReviewedDate = '2026-12-12',
     [int]$MaxAgeDays = 90
 )
 

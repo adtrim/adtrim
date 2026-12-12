@@ -1,13 +1,13 @@
 {
-  "source_archive": "Media-Sources-AdTrim-v2.0.13.tar.gz",
-  "source_archive_sha256": "8b9989bdaf6fcf7a128b580197bad5f992ce10d53b660b55cc7b6f26ab61b4e0",
-  "source_manifest_sha256": "f9b9448721146164b7de8bfcca660736a217189682c9a476778bd67300707595",
-  "ffmpeg_revision": "946fcce07b",
+  "source_archive": "Media-Sources-AdTrim-v2.3.10.tar.gz",
+  "source_archive_sha256": "20fa346f6e0238a784cfcdb2f4daff00c13bb2d3b333b38421b708712c102f3e",
+  "source_manifest_sha256": "58da1b858d54103c8e9dc4ac7aae13f7e9d13c74dad2a520d1183339a018e24a",
+  "ffmpeg_revision": "76c070aa05",
   "mpv_revision": "3186d369f9",
   "files": {
-    "ffmpeg/win-x64/ffmpeg.exe": "8ee02f94f80f3ed3f81f31daf181b49246c91322d5dc82112b91749d39f2fb6c",
-    "ffmpeg/win-x64/ffprobe.exe": "20b0775c67a0688ee968d483c4ec816ede6944fb2f6de24364943dae29701db7",
-    "mpv/win-x64/libmpv-2.dll": "002ee7730d6ed5b36315577eae50a9fdc771ad9fbaad0a0f554f50f1660c8db3"
+    "ffmpeg/win-x64/ffmpeg.exe": "ff0e051030ba1379c0c2cb55b543b50e27a34bfb96806b5a831e927883c3febb",
+    "ffmpeg/win-x64/ffprobe.exe": "1f1cfc4daf70d19d28c59f9d6c5cab77d4691cf5f95674d98a870a88d0e05dea",
+    "mpv/win-x64/libmpv-2.dll": "e71711e439d54b56141c2bd693a4157f0591515b2c9a051b1eeabdf77fbb57d4"
   },
   "patches": {
     "patches/mpv-ts-seek-preroll.patch": "92e98ca428304b8ca7515e54c2341f00749be6320cc30d614024fcab3a352fc4"
