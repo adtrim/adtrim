@@ -63,6 +63,8 @@ public static class UnexportedFiles
                                     }
                                 }
                             }
+                            // Deleted since the folder was listed, such as a temporary file: there is nothing to export.
+                            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
                             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException or OverflowException)
                             { entry = new(path, false, ex.Message); }
                             if (entry is not null) await channel.Writer.WriteAsync(entry, stop.Token);

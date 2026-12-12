@@ -401,6 +401,28 @@ public sealed class SourceCommentTests : IDisposable
         Assert.Contains(folders, r => r.Path == FilePath("nested"));
     }
 
+    [Fact]
+    public async Task FilesDeletedDuringDiscoveryAreNotReportedAsUnreadable()
+    {
+        // The scan holds at most 64 waiting results, so it pauses inside "later" with that folder already listed.
+        for (int i = 0; i < 64; i++) File.WriteAllText(FilePath($"{i:00}.mp4"), "not a video");
+        Directory.CreateDirectory(FilePath("later"));
+        foreach (string name in new[] { "a.mp4", "b.mp4", "gone.mp4", "gone.tmp" }) File.WriteAllText(FilePath("later/" + name), "not a video");
+        var rows = new List<UnexportedFile>();
+        await foreach (var row in UnexportedFiles.ScanAsync(_directory))
+        {
+            if (rows.Count == 0)
+            {
+                await Task.Delay(500);
+                File.Delete(FilePath("later/gone.mp4"));
+                File.Delete(FilePath("later/gone.tmp"));
+            }
+            rows.Add(row);
+        }
+        Assert.Contains(rows, r => r.Path.EndsWith("b.mp4"));
+        Assert.DoesNotContain(rows, r => r.Path.Contains("gone"));
+    }
+
     private AdTrimProject ExportedProject(string source)
     {
         var fingerprint = ProjectStore.FingerprintOf(source, _media.DurationUs);

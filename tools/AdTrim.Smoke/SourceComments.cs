@@ -237,8 +237,11 @@ internal static partial class Program
             var reopened = new UnexportedFilesDialog(directory) { Owner = window, ShowActivated = false };
             reopened.Show();
             for (int i = 0; i < 250 && ((TextBlock)reopened.FindName("StatusLabel")).Text.StartsWith("Scanning"); i++) await Task.Delay(20);
-            Require(((TreeViewItem)((TreeView)reopened.FindName("FolderTree")).Items[0]).IsSelected
-                && ((ListBox)reopened.FindName("FilesList")).Items.Count == rows.Length, "Reopening the picker selects the root and shows all its descendants");
+            bool rootSelected = ((TreeViewItem)((TreeView)reopened.FindName("FolderTree")).Items[0]).IsSelected;
+            var reopenedRows = ((ListBox)reopened.FindName("FilesList")).Items.Cast<UnexportedFilesDialog.FileRow>().ToArray();
+            Require(rootSelected && reopenedRows.Length == rows.Length, "Reopening the picker selects the root and shows all its descendants"
+                + (rootSelected && reopenedRows.Length == rows.Length ? "" : $" (root selected {rootSelected}; {((TextBlock)reopened.FindName("StatusLabel")).Text}; "
+                + $"before: {string.Join(", ", rows.Select(r => r.RelativePath + r.Detail))}; after: {string.Join(", ", reopenedRows.Select(r => r.RelativePath + r.Detail))})"));
             reopened.Close();
             var doubleClickDialog = new UnexportedFilesDialog(directory) { Owner = window };
             Exception? doubleClickError = null;
